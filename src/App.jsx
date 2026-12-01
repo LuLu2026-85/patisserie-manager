@@ -16075,7 +16075,44 @@ const B5_TEXT_KEYS = ["kitchenNotesZh", "kitchenNotesJa", "shelfLifeZh", "shelfL
 const PRINT_TPLS = ["kitchen", "showcase", "archive", "creation"];
 const PRINT_LANGS = ["zh", "ja", "both"];
 
-const PRINT_HANDWRITE_COUNTS = [2, 3, 4];
+// 对照表各列都从原方计算，配方上的“适量”等文字保留。
+function printMeasureNumber(raw) {
+  if (typeof raw === "number") return Number.isFinite(raw) && raw >= 0 ? raw : null;
+  const text = String(raw ?? "").normalize("NFKC").trim();
+  const fraction = /^(\d+)\s*[/⁄]\s*(\d+)$/.exec(text);
+  if (fraction) {
+    const n = Number(fraction[1]) / Number(fraction[2]);
+    return Number.isFinite(n) ? n : null;
+  }
+  if (!/^(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d*)?|\.\d+)$/.test(text)) return null;
+  const n = Number(text.replace(/,/g, ""));
+  return Number.isFinite(n) ? n : null;
+}
+
+function parsePrintMultipliers(raw) {
+  const tokens = String(raw ?? "").normalize("NFKC").trim().split(/[\s,、;]+/);
+  const factors = tokens.map(token => printMeasureNumber(token.replace(/^[×x]/i, "").replace(/倍$/, "")));
+  return factors.every(n => n !== null && n > 0) ? factors : null;
+}
+
+const printQtyFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 4 });
+const printSmallQtyFormat = new Intl.NumberFormat("en-US", { maximumSignificantDigits: 3 });
+function printMultiplierQty(raw, factor, lang) {
+  const text = String(raw ?? "").trim();
+  if (!text) return "";
+  const scaled = n => {
+    const result = n * factor;
+    if (!Number.isFinite(result)) return "—";
+    return (result > 0 && result < 0.0001 ? printSmallQtyFormat : printQtyFormat).format(result);
+  };
+  const number = printMeasureNumber(raw);
+  if (number !== null) return scaled(number);
+  const normalized = text.normalize("NFKC");
+  const bounds = normalized.split(/\s*(?:[-–—~〜]|至)\s*/).map(printMeasureNumber);
+  if (bounds.length === 2 && bounds.every(n => n !== null)) return bounds.map(scaled).join("–");
+  if (factor !== 1 && /\d/.test(normalized)) return (lang === "ja" ? "元配合 " : lang === "both" ? "原方 / 元配合 " : "原方 ") + text;
+  return text;
+}
 const PRINT_NEVER_KEEP = ["hideQty", "hideBrand", "keepMoney"];
 const _isPlainObj = (o) => !!o && typeof o === "object" && !Array.isArray(o);
 const _readPrintPrefsRaw = () => {
@@ -16821,8 +16858,10 @@ function PrintModal({ onClose, onConfirm, itemType, src, scale0, n0, appLang, ct
   const [compareOn, setCompareOn] = useState(false);
   const canCompare = !isCreation && template === "kitchen";
   const comparing = canCompare && compareOn;
-  const [columnCount, setColumnCount] = useState(3);
-  const sections = comparing ? { ...secState.sections, ingredients: true, handwriteColumns: columnCount } : secState.sections;
+  const [factorText, setFactorText] = useState("0.5, 1, 2");
+  const factors = comparing ? parsePrintMultipliers(factorText) : null;
+  const invalidFactors = comparing && !factors;
+  const sections = comparing ? { ...secState.sections, ingredients: true, printMultipliers: factors } : secState.sections;
   const setSec = (k, v) => { setTouched(true); setSecState(prev => ({ ...prev, sections: { ...prev.sections, [k]: v } })); };
   const switchTpl = (t) => {
     if (t === template) return;
@@ -16884,6 +16923,7 @@ function PrintModal({ onClose, onConfirm, itemType, src, scale0, n0, appLang, ct
   const moneyN = moneyKept ? 0 : printMoneyCount(isCreation ? "creation" : kind, obj, template, sections, { lang, components: c.components || [] });
 
   const confirm = () => {
+    if (invalidFactors) return;
     const opts = { template, lang, sections: { ...sections } };
     if (isCreation) opts.n = nNow;
     else {
@@ -16934,15 +16974,19 @@ function PrintModal({ onClose, onConfirm, itemType, src, scale0, n0, appLang, ct
             <div style={sectionHead}>{X.scaleTitle}</div>
             {canCompare && <label style={{ display: "flex", alignItems: "center", gap: T.sp.s, marginBottom: T.sp.s, fontSize: 14 }}>
               <input type="checkbox" data-p5-compare="enabled" checked={compareOn} onChange={e => setCompareOn(e.target.checked)} />
-              {ui === "ja" ? "分量の比較表（手書き）" : "多份量对照表（手填）"}
+              {ui === "ja" ? "倍率別の分量表" : "多份量对照表"}
             </label>}
             {comparing ? (
-              <label style={{ display: "flex", alignItems: "center", gap: T.sp.s, fontSize: 13 }}>
-                {ui === "ja" ? "手書き欄の列数" : "手填列数"}
-                <select data-p5-compare="count" value={columnCount} onChange={e => setColumnCount(Number(e.target.value))} style={inp16}>
-                  {PRINT_HANDWRITE_COUNTS.map(n => <option key={n} value={n}>{n} 列</option>)}
-                </select>
-              </label>
+              <div style={{ display: "grid", gap: T.sp.s }}>
+                <label style={{ display: "grid", gap: T.sp.xs, fontSize: 13 }}>
+                  {ui === "ja" ? "各列の倍率（元のレシピを1倍として、空白またはカンマで区切る）" : "每列的倍数（原方为 1，用空格或逗号分隔）"}
+                  <input type="text" data-p5-compare="factors" value={factorText} onChange={e => setFactorText(e.target.value)}
+                    aria-invalid={invalidFactors} aria-describedby={invalidFactors ? "print-factor-error" : undefined}
+                    placeholder="0.5, 1, 2" style={inp16} />
+                </label>
+                {invalidFactors && <div id="print-factor-error" aria-live="polite"><InlineError title={ui === "ja"
+                  ? "0より大きい倍率を入力してください。例：0.5, 1, 2" : "请输入大于 0 的倍数，例如 0.5、1、2。"} /></div>}
+              </div>
             ) : isCreation ? (
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 13 }}>
                 <span>{X.scaleMake}</span>
@@ -17075,7 +17119,7 @@ function PrintModal({ onClose, onConfirm, itemType, src, scale0, n0, appLang, ct
         </div>
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, flexWrap: "wrap", padding: "12px 20px 16px", borderTop: `0.5px solid ${T.border}`, flexShrink: 0, background: T.paper, position: "sticky", bottom: 0 }}>
           <Btn onClick={onClose}>{X.cancel}</Btn>
-          <Btn variant="primary" onClick={confirm}>{X.go}</Btn>
+          <Btn variant="primary" onClick={confirm} disabled={invalidFactors}>{X.go}</Btn>
         </div>
       </div>
     </div>
@@ -17183,7 +17227,9 @@ function PrintView({ item, itemType, template, lang, sections, printSettings, on
         .p-compare-table .p-td { padding: 1.5mm 0; overflow-wrap: anywhere; }
         .p-compare-table .p-name { font-size: 12pt; }
         .p-compare-table .p-sub { font-size: 10pt; }
-        .print-area .p-compare-table .p-write-cell { border: 1px solid #666; height: 9mm; box-sizing: border-box; }
+        .p-compare-table .p-factor-cell { text-align: right; padding: 1.5mm 1mm; overflow-wrap: anywhere; font-size: 12pt; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 0; }
+        .p-compare-table .p-factor-unit { font-size: 10pt; font-weight: 400; }
+        .p-compare-table thead { break-after: avoid; }
         .p-compare-table .p-check { width: 4mm; height: 4mm; }
         /* 步骤两栏排，13 步刚好一页装下 */
         .print-area .p-steps { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; }
@@ -17405,6 +17451,18 @@ const printTimeText = (t, lang) => {
 // 底部「生产记录」表(sections.record);模具 / 炉温 / 时间是家族通用的标「(家族通用)」;单位缺省:配方「個」、组件「g」。新节点带 data-p5
 const _famMark = (item, k, lang) => (item && Array.isArray(item._famFilled) && item._famFilled.includes(k))
   ? <span data-p5="fam">{lang === "ja" ? "(ファミリー共通)" : "(家族通用)"}</span> : null;
+// A4 一排至多四档；还剩五档时分成三档、两档，避免最后一张表只有一列。
+function printMultiplierGroups(factors) {
+  if (!factors?.length) return [null];
+  const groups = [];
+  for (let start = 0; start < factors.length;) {
+    const count = factors.length - start === 5 ? 3 : 4;
+    groups.push(factors.slice(start, start + count));
+    start += count;
+  }
+  return groups;
+}
+
 function KitchenTemplate({ item: item0, itemType, lang, sections, logoSrc, brandName, brandSubtitle }) {
   const item = printStripItem(item0, true).item;   // 钱不上纸:厨房版一律去掉带钱的句子
   const getName = (it) => {
@@ -17422,13 +17480,13 @@ function KitchenTemplate({ item: item0, itemType, lang, sections, logoSrc, brand
   const points = sections.points ? _printLangTexts(item, "kitchenNotes", lang, true) : [];
   const scaleText = printScaleText(item, lang);
   const ingredientSections = printIngredientSections(item);
-  const writeColumns = PRINT_HANDWRITE_COUNTS.includes(sections.handwriteColumns)
-    ? Array.from({ length: sections.handwriteColumns }, (_, i) => i + 1) : null;
+  const columnGroups = printMultiplierGroups(sections.printMultipliers);
+  const comparing = !!sections.printMultipliers?.length;
   const unitDef = itemType === "component" ? "g" : "個";
   const famTB = (item._famFilled || []).some(k => k === "temp" || k === "baketime");
 
   return (
-    <div className={writeColumns ? "p-compare-sheet" : undefined} style={{ position: "relative", zIndex: 1 }}>
+    <div className={comparing ? "p-compare-sheet" : undefined} style={{ position: "relative", zIndex: 1 }}>
       {/* 抬头：店名 + 配方名 / 右侧关键参数 */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", borderBottom: "2px solid #000", paddingBottom: "12px" }}>
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -17440,8 +17498,8 @@ function KitchenTemplate({ item: item0, itemType, lang, sections, logoSrc, brand
         </div>
         {/* 2026-09-29 体检第 2 批:以前右栏不收缩不换行,温度时间写得长时把名字挤成一条、右边超出纸边 —— 限宽 55% 并允许换行 */}
         <div style={{ textAlign: "right", fontSize: "12pt", lineHeight: 1.7, marginLeft: "8mm", flexShrink: 1, maxWidth: "55%", overflowWrap: "anywhere" }}>
-          {!writeColumns && item.yield && <div style={{ fontSize: "20pt", fontWeight: 700 }}>{scaleText ? scaleText.main : `${item.yield} ${item.unit || unitDef}`}</div>}
-          {!writeColumns && scaleText && <div style={{ fontSize: "10pt" }}>{scaleText.sub}</div>}
+          {!comparing && item.yield && <div style={{ fontSize: "20pt", fontWeight: 700 }}>{scaleText ? scaleText.main : `${item.yield} ${item.unit || unitDef}`}</div>}
+          {!comparing && scaleText && <div style={{ fontSize: "10pt" }}>{scaleText.sub}</div>}
           {item.mold && <div>{item.mold}{_famMark(item, "mold", lang)}</div>}
           {(item.temp || item.baketime) && <div style={{ fontWeight: 700 }}>{famTB
             ? [["temp", item.temp], ["baketime", item.baketime]].filter(([, v]) => v).map(([k, v], i) => <Fragment key={k}>{i > 0 ? " / " : ""}{v}{_famMark(item, k, lang)}</Fragment>)
@@ -17458,23 +17516,23 @@ function KitchenTemplate({ item: item0, itemType, lang, sections, logoSrc, brand
       )}
 
       {/* 原料表：盆用粗体编号(不用颜色) · 用量 17pt 粗 · 每行右侧一个勾选格 */}
-      {sections.ingredients && item.ingredients && item.ingredients.length > 0 && ingredientSections.map(({ ingredients, finish }) => (
-        <table key={finish ? "finish" : "main"} className={writeColumns ? "p-compare-table" : undefined} style={{ marginTop: writeColumns ? "3mm" : "20px" }}>
-          {writeColumns && <colgroup>
+      {sections.ingredients && item.ingredients?.length > 0 && columnGroups.flatMap((factors, groupIndex) => ingredientSections.map(({ ingredients, finish }) => (
+        <table key={`${groupIndex}-${finish ? "finish" : "main"}`} className={factors ? "p-compare-table" : undefined} style={{ marginTop: factors ? "3mm" : "20px" }}>
+          {factors && <colgroup>
             <col style={{ width: "9mm" }} />
             <col />
-            {writeColumns.map(n => <col key={n} style={{ width: `${60 / writeColumns.length}%` }} />)}
+            {factors.map((_, i) => <col key={i} style={{ width: `${Math.min(24, 60 / factors.length)}%` }} />)}
             <col style={{ width: "8mm" }} />
           </colgroup>}
           <thead>
-            {finish && <PrintFinishHeading lang={lang} columns={writeColumns ? writeColumns.length + 3 : 4} />}
+            {finish && <PrintFinishHeading lang={lang} columns={factors ? factors.length + 3 : 4} />}
             <tr>
               <th className="p-th" style={{ width: "42px" }}>{lang === "ja" ? "ボウル" : "盆"}</th>
               <th className="p-th">{lang === "ja" ? "材料" : "原料"}</th>
-              {writeColumns ? writeColumns.map(n => (
-                <th key={n} scope="col" className="p-th p-write-cell" aria-label={lang === "ja" ? `手書き欄 ${n}` : `手填列 ${n}`} />
+              {factors ? factors.map((factor, i) => (
+                <th key={i} scope="col" className="p-th p-factor-cell">×{factor}</th>
               )) : <th className="p-th" style={{ textAlign: "right", width: "110px" }}>{lang === "ja" ? "分量" : "用量"}</th>}
-              <th className="p-th" style={writeColumns ? { paddingLeft: "2mm" } : { paddingLeft: "16px", width: "60px" }}>✓</th>
+              <th className="p-th" style={factors ? { paddingLeft: "2mm" } : { paddingLeft: "16px", width: "60px" }}>✓</th>
             </tr>
           </thead>
           <tbody>
@@ -17496,17 +17554,20 @@ function KitchenTemplate({ item: item0, itemType, lang, sections, logoSrc, brand
                       {lang !== "ja" && ja && ja !== zh && <div className="p-sub">{ja}</div>}
                       {ing.note && <div className="p-note">{ing.note}</div>}
                     </td>
-                    {writeColumns ? writeColumns.map(n => (
-                      <td key={n} className="p-td p-write-cell" />
-                    )) : <td className="p-td p-qty">{ing.qty} {ing.unit || "g"}</td>}
-                    <td className="p-td" style={{ paddingLeft: writeColumns ? "2mm" : "16px" }}><span className="p-check" /></td>
+                    {factors ? factors.map((factor, col) => {
+                      const qty = printMultiplierQty(ing.qty, factor, lang);
+                      return <td key={col} className="p-td p-factor-cell">
+                        {qty}{qty && <> <span className="p-factor-unit">{ing.unit || "g"}</span></>}
+                      </td>;
+                    }) : <td className="p-td p-qty">{ing.qty} {ing.unit || "g"}</td>}
+                    <td className="p-td" style={{ paddingLeft: factors ? "2mm" : "16px" }}><span className="p-check" /></td>
                   </tr>
                 );
               });
             })()}
           </tbody>
         </table>
-      ))}
+      )))}
 
       {/* 步骤：两栏排，13 步刚好一页装下 */}
       {sections.steps && steps.length > 0 && (
