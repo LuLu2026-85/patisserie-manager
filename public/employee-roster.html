@@ -7,6 +7,9 @@ dialog{padding:0;border:1px solid #d2ccbd;border-radius:12px;width:min(390px,cal
 
 select{font:inherit;color:inherit;background:var(--paper);border:1px solid #c8c3b6;border-radius:6px;padding:7px 10px}.monthbar{display:flex;gap:10px;align-items:center;margin:0 0 12px}.role{display:block;font-size:11px;font-weight:400;color:var(--sub);margin-top:2px}.grid tbody th{white-space:normal;overflow-wrap:anywhere}.inactive{color:var(--sub)}.personfields{display:grid;gap:14px}.personfields label{display:grid;gap:5px}.personfields input{font:inherit;padding:8px;border:1px solid #c8c3b6;border-radius:5px}.personfields select{width:100%}
 @media print{.sheet.all .pt th,.sheet.all .pt td{height:7.45mm}.pt tbody th,.pt thead th{white-space:normal;overflow-wrap:anywhere}.sheet.week .pt th:first-child{width:33mm}}
+.staffname{appearance:none;background:none;border:0;padding:6px 0;font:inherit;color:inherit;text-align:inherit;overflow-wrap:anywhere}.staffname:hover,.staffname:focus-visible{text-decoration:underline}
+#staffList{list-style:none;padding:0;margin:14px 0 0}#staffList li+li{border-top:1px solid var(--line)}#staffList button{width:100%;border:0;background:transparent;text-align:left;padding:10px 0;display:flex;align-items:center;justify-content:space-between;gap:12px}#staffList button:hover,#staffList button:focus-visible{background:var(--page)}#staffList small{color:var(--sub);flex:none}
+#orderControls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0 0}#orderControls[hidden]{display:none}#personPosition{margin-right:auto;font-size:14px}
 #removeForm .personfields { grid-template-columns:1fr; }
 #confirmRemove { color:#8b3028; border-color:#b9857e; }
 #removeFeedback { color:var(--sub); margin:.7rem 0; font-size:14px; }
@@ -15,10 +18,20 @@ select{font:inherit;color:inherit;background:var(--paper);border:1px solid #c8c3
 #removedPeople { list-style:none; padding:0; margin:6px 0 0; }
 #removedPeople li { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:5px 0; overflow-wrap:anywhere; }
 #removedPeople button { flex:none; }
+.cell-colors{margin:18px 0 0;padding:0;min-width:0;border:0}
+.cell-colors legend{padding:0;margin-bottom:6px;font-size:13px;color:var(--sub)}
+#colorChoices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#colorChoices label{position:relative;cursor:pointer}
+#colorChoices input{position:absolute;opacity:0;width:1px;height:1px}
+#colorChoices span{display:flex;align-items:center;justify-content:center;gap:6px;min-height:32px;border:1px solid #d1ccbf;border-radius:5px;font-size:13px;color:var(--ink)}
+#colorChoices span::before{content:"";width:13px;height:13px;background:var(--swatch,#fff);border:1px solid #8e8a7e;border-radius:50%}
+#colorChoices input:checked+span{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);font-weight:650}
+#colorChoices input:focus-visible+span{outline:2px solid var(--green);outline-offset:2px}
+.grid td[data-cell-color] .cell:hover{background:rgba(255,255,255,.22)}
 #commonHint{margin:12px 0}.monthbar{flex-wrap:wrap}.actions{max-width:760px}
 </style></head><body>
 <main><div class="brandline"><svg class="wordmark" viewBox="0 0 270.91 54.12" aria-label="kororā" role="img"><path d="M265.57,2.31c-.1-.12-.25-.18-.4-.18l-17.5,.6c-.23,0-.43,.18-.47,.4l-.77,3.97c-.03,.15,.01,.3,.11,.42s.25,.18,.4,.18l17.5-.6c.23,0,.43-.18,.47-.4l.77-3.97c.03-.15-.01-.3-.11-.42Z"/><path d="M88.51,28.14c-.75-4.86-3.61-8.46-7.97-10.8h0s-.09-.05-.13-.07c-.03-.02-.06-.04-.1-.06-.18-.09-.33-.17-.47-.2-1.84-.82-3.74-1.43-5.65-1.73-.8-.13-1.06,.04-1.13,.87-.16,1.96-.42,3.91-.64,5.86-.09,.83-.08,1.36,.15,1.76,.03,.05,.1,.14,.59,.64,.36,.36,.55,.55,.9,.87,.49,.45,3.25,4.21,2.73,9.44-.07,.75-.63,5.16-4,8.28-1.95,1.81-4.25,2.69-6.97,2.05-2.61-.62-4.61-3.27-4.91-6.47-.37-3.82,.44-7.13,2.55-9.86,.78-1.01,1.73-1.94,2.88-2.79,1.25-.93,1.39-1.43,.91-2.98-.58-1.88-1.2-3.75-1.71-5.64-.22-.8-.5-.92-1.27-.64-2.05,.73-4.03,1.82-5.86,3.18-5.87,4.37-10.09,11.59-9.56,19.37,.24,3.48,1.35,6.62,3.66,9.29,3.5,4.04,8.06,5.57,13.22,5.6,4.68,.02,8.97-1.27,12.74-3.92,7.59-5.33,11.52-12.54,10.04-22.07Z"/><path d="M183.23,28.14c-.75-4.86-3.61-8.46-7.97-10.8h0s-.09-.05-.13-.07c-.03-.02-.06-.04-.1-.06-.18-.09-.33-.17-.47-.2-1.84-.82-3.74-1.43-5.65-1.73-.8-.13-1.06,.04-1.13,.87-.16,1.96-.42,3.91-.64,5.86-.09,.83-.08,1.36,.15,1.76,.03,.05,.1,.14,.59,.64,.36,.36,.55,.55,.9,.87,.49,.45,3.25,4.21,2.73,9.44-.07,.75-.63,5.16-4,8.28-1.95,1.81-4.25,2.69-6.97,2.05-2.61-.62-4.61-3.27-4.91-6.47-.37-3.82,.44-7.13,2.55-9.86,.78-1.01,1.73-1.94,2.88-2.79,1.25-.93,1.39-1.43,.91-2.98-.58-1.88-1.2-3.75-1.71-5.64-.22-.8-.5-.92-1.27-.64-2.05,.73-4.03,1.82-5.86,3.18-5.87,4.37-10.09,11.59-9.56,19.37,.24,3.48,1.35,6.62,3.66,9.29,3.5,4.04,8.06,5.57,13.22,5.6,4.68,.02,8.97-1.27,12.74-3.92,7.59-5.33,11.52-12.54,10.04-22.07Z"/><path d="M132.29,14.97c-.41,.07-.82,.07-1.23,.17-2.58,.65-4.9,1.83-7.04,3.37-2.42,1.74-4.54,3.81-6.68,6.16,0-.5-.05-.78-.01-1.06,.3-2.15,.6-4.31,.94-6.45,.08-.51,0-.72-.46-.8h-3.91c-2.06,.09-4.12-.02-6.17-.04-.89-.01-1.14,.33-1.24,1.04-.8,5.63-1.61,11.27-2.4,16.9-.88,6.27-1.73,12.54-2.66,18.8-.14,.95,.11,1.06,.94,1.05,3.32-.04,6.63-.04,9.95,0,.91,0,1.25-.35,1.27-1.24,.06-3.12,.51-6.19,1.38-9.18,2.19-7.46,6.47-13.16,13.74-16.34,.59-.26,1.15-.55,1.7-.86,.72-.41,1.15-.96,1.26-1.8,.4-3.04,.83-6.08,1.26-9.12,.07-.53-.07-.7-.62-.61Z"/><path d="M225.24,14.97c-.41,.07-.82,.07-1.23,.17-2.58,.65-4.9,1.83-7.04,3.37-2.42,1.74-4.54,3.81-6.68,6.16,0-.5-.05-.78-.01-1.06,.3-2.15,.6-4.31,.94-6.45,.08-.51,0-.72-.46-.8h-3.91c-2.06,.09-4.12-.02-6.17-.04-.89-.01-1.14,.33-1.24,1.04-.8,5.63-1.61,11.27-2.4,16.9-.88,6.27-1.73,12.54-2.66,18.8-.14,.95,.11,1.06,.94,1.05,3.32-.04,6.63-.04,9.95,0,.91,0,1.25-.35,1.27-1.24,.06-3.12,.51-6.19,1.38-9.18,2.19-7.46,6.47-13.16,13.74-16.34,.59-.26,1.15-.55,1.7-.86,.72-.41,1.15-.96,1.26-1.8,.4-3.04,.83-6.08,1.26-9.12,.07-.53-.07-.7-.62-.61Z"/><path d="M29.6,54.1c-1.19,0-2.38-.04-3.57,.02-.59,.03-.95-.21-1.23-.93-.49-1.3-1-2.58-1.51-3.86-.46-1.15-.38-.85-1.08-2.74-.92-2.5-1.34-3.77-1.29-4.2,.08-.68,1.5-1.96,4.33-4.5,1.1-.99,2.04-1.79,2.64-1.56,.36,.14,.42,.6,.48,.75,1.81,5.25,3.64,10.49,5.5,15.71,.21,.6,.28,.97,.09,1.16-.18,.18-.53,.15-.68,.14-.77-.05-1.94-.05-3.67,.01Z"/><path d="M30.02,16.21c-1.01-.01-1.77,.32-2.45,1.06-2.69,2.94-5.42,5.85-8.13,8.77-1.34,1.44-2.69,2.88-4.04,4.31l-.2-.08c.02-.35,.03-.7,.07-1.05,.37-3.18,.75-6.36,1.12-9.53,.48-4.07,.96-8.14,1.44-12.2,.09-.78,.36-3.06,.72-6.1,.03-.25,.05-.5,.09-.75s.09-.44-.02-.55c-.07-.07-.17-.08-.24-.07H7.68s-.07,0-.11,.03c-.01,.01-.02,.02-.02,.03l-.09,.65v.02l-.12,.83h0L3.75,27.06h0c-.32,2.32-.65,4.63-.97,6.95C1.87,40.44,.98,46.87,.03,53.29c-.12,.8,.17,.84,.78,.83,3.25-.02,6.5-.02,9.76,0,.73,0,1.12-.22,1.22-1,.31-2.41,.67-4.81,1.01-7.22,.08-.6,.14-1.17,.6-1.66,8.33-8.98,16.65-17.97,24.97-26.96,.22-.24,.58-.41,.54-1.05-2.96,0-5.92,.02-8.88-.01Z"/><path d="M269.99,16.44c-1.7,.06-3.41,.01-5.12,.02-1.19,0-2.38,0-3.57,.02-.51,.01-1,.07-1.11,.79-.85,5.92-1.73,11.83-2.61,17.75-.46,3.07-1.5,5.89-3.59,8.21-1.81,2.01-4.09,2.67-6.72,1.9-2.53-.74-3.89-2.58-4.39-5.08-.23-1.17-1.3-5.19,.91-8.97,.34-.59,1.68-2.88,4.26-4.27,.21-.11,.61-.3,1.02-.49,.32-.15,1.44-.57,1.77-.8,.22-.17,.41-.37,.41-.37l.02-.03c.55-.62,.99-4.44,.99-4.44h0c.15-1.04,.57-3.07,.49-4.43,0-.17-.04-.54-.3-.79-.35-.33-.91-.26-1.17-.23-5.1,.73-7.61,2.04-7.61,2.04-1.77,.92-3.95,2.06-6.25,4.32-3.82,3.76-5.32,8.02-5.93,10.27,0,0-1.51,4.95-.97,10.66,.21,2.16,.65,3.62,1.23,4.85,.44,.92,.99,1.8,1.66,2.62,2.06,2.52,4.74,3.71,7.89,4.04,4.3,.44,8.17-.45,11.38-3.44,.6-.56,1.23-1.1,1.99-1.77,.11,1.18,.25,2.19,.28,3.21,.02,.68,.29,.89,.94,.89,2.9-.02,5.8-.01,8.7,0,.69,0,1.03-.25,1.13-.98,.36-2.63,.79-5.25,1.18-7.87,.84-5.63,1.66-11.26,2.5-16.89,.48-3.23,.97-6.45,1.46-9.68,.11-.71-.04-1.06-.88-1.04Z"/></svg><span id="saveStatus" role="status"></span></div>
-<header class="mast"><div><h1>员工排班</h1><p class="range" id="dateRange"></p></div><div class="actions"><button class="tool" id="addPerson" type="button">新增员工</button><button class="tool" id="removePerson" type="button">删除员工</button><button class="tool" id="commonTimes" type="button">常用时段</button><button class="tool" id="exportData" type="button">导出排班数据</button><button class="tool" id="importData" type="button">导入排班</button><input id="importFile" type="file" accept=".json,.html,application/json,text/html" hidden><button class="tool" id="download" type="button">保存可编辑副本</button><button class="tool" type="button" id="exportPdf">导出 PDF</button><button class="tool" id="printAll" type="button">打印本月</button><button class="tool primary" id="printWeek" type="button">打印本周</button></div></header>
+<header class="mast"><div><h1>员工排班</h1><p class="range" id="dateRange"></p></div><div class="actions"><button class="tool" id="addPerson" type="button">新增员工</button><button class="tool" id="managePeople" type="button">管理员工</button><button class="tool" id="removePerson" type="button">删除员工</button><button class="tool" id="commonTimes" type="button">常用时段</button><button class="tool" id="exportData" type="button">导出排班数据</button><button class="tool" id="importData" type="button">导入排班</button><input id="importFile" type="file" accept=".json,.html,application/json,text/html" hidden><button class="tool" id="download" type="button">保存可编辑副本</button><button class="tool" type="button" id="exportPdf">导出 PDF</button><button class="tool" id="printAll" type="button">打印本月</button><button class="tool primary" id="printWeek" type="button">打印本周</button></div></header>
 <div class="monthbar"><label for="monthSelect">月份</label><select id="monthSelect"></select><button class="tool" type="button" id="newRosterMonth">新建下月</button></div>
 <nav class="weeknav" id="weekNav" aria-label="选择排班周"></nav>
 <section class="panel"><header class="paneltop"><h2 id="weekTitle"></h2><p class="tip">点格子改班，可在「常用时段」保存员工的上下班时间。<span class="mobiletip">左右滑动看日期。</span></p></header><div class="tablewrap" id="scroll"><table class="grid" id="screenGrid" aria-label="本周可编辑排班"></table></div>
@@ -26,9 +39,11 @@ select{font:inherit;color:inherit;background:var(--paper);border:1px solid #c8c3
 <dialog id="editor" aria-labelledby="editName"><form method="dialog" id="form" class="edit"><div class="dlghead"><h2 id="editName"></h2><button class="x" type="button" id="close" aria-label="关闭">×</button></div><p id="editDay" class="subdate"></p>
 <div class="statusgroup" role="group" aria-label="班次状态"><button type="button" data-status="上班">上班</button><button type="button" data-status="未定">未定</button><button type="button" data-status="休息">休息</button></div>
 <div id="times" hidden><div class="timepair"><label for="from">上班时间<input id="from" type="time" step="60"></label><label for="to">下班时间<input id="to" type="time" step="60"></label></div><label class="nightlabel" id="nightWrap" hidden><input type="checkbox" id="night"> 下班时间在次日</label><label class="nightlabel"><input type="checkbox" id="rememberTime"> 保存为该员工的常用时段</label></div>
+<fieldset class="cell-colors"><legend>格子颜色</legend><div id="colorChoices"></div></fieldset>
 <p id="error" class="error" aria-live="polite"></p><div class="dlgfoot"><button type="button" class="cancel" id="cancel">取消</button><button type="submit" class="tool primary" id="save">保存</button></div></form></dialog>
 <dialog id="pdfDialog" aria-labelledby="pdfTitle"><div class="edit"><div class="dlghead"><h2 id="pdfTitle">导出 PDF</h2><button class="x" type="button" id="pdfCancel" aria-label="关闭">×</button></div><p class="subdate" id="pdfRange"></p><div class="actions"><button type="button" class="tool primary" id="pdfWeek">导出本周（1 页）</button><button type="button" class="tool" id="pdfAll">导出本月（2 页）</button></div><div role="status" id="pdfFeedback" class="error"></div></div></dialog>
-<dialog id="personDialog" aria-labelledby="personTitle"><form id="personForm" class="edit"><div class="dlghead"><h2 id="personTitle">新增员工</h2><button class="x" id="personClose" type="button" aria-label="关闭">×</button></div><p class="subdate">选择到岗日期，之后的班次先标为未定。</p><div class="personfields"><label for="personName">姓名<input id="personName" maxlength="40" required autocomplete="off"></label><label for="personSince">到岗日期<input id="personSince" type="date" required></label><label for="personDepartment">岗位<select id="personDepartment"><option value="前场">前场</option><option value="后场">后场</option></select></label></div><label class="nightlabel"><input id="personPartTime" type="checkbox"> 可选择上下班时间</label><p id="personError" class="error" aria-live="polite"></p><div class="dlgfoot"><button type="button" id="personCancel" class="cancel">取消</button><button type="submit" id="personSave" class="tool primary">添加</button></div></form></dialog>
+<dialog id="manageDialog" aria-labelledby="manageTitle"><div class="edit"><div class="dlghead"><h2 id="manageTitle">管理员工</h2><button id="manageClose" class="x" type="button" aria-label="关闭">×</button></div><ul id="staffList" aria-label="按排班顺序排列的员工"></ul></div></dialog>
+<dialog id="personDialog" aria-labelledby="personTitle"><form id="personForm" class="edit"><div class="dlghead"><h2 id="personTitle">新增员工</h2><button class="x" id="personClose" type="button" aria-label="关闭">×</button></div><p id="personIntro" class="subdate">选择到岗日期，之后的班次先标为未定。</p><div class="personfields"><label for="personName">姓名<input id="personName" maxlength="40" required autocomplete="off"></label><label for="personSince">到岗日期<input id="personSince" type="date" required></label><label for="personDepartment">岗位<select id="personDepartment"><option value="前场">前场</option><option value="后场">后场</option></select></label></div><label class="nightlabel"><input id="personPartTime" type="checkbox"> 可选择上下班时间</label><div id="orderControls" role="group" aria-label="调整员工在排班表中的顺序" hidden><span id="personPosition" aria-live="polite"></span><button type="button" class="tool" id="personMoveUp">上移</button><button type="button" class="tool" id="personMoveDown">下移</button></div><p id="personError" class="error" aria-live="polite"></p><div class="dlgfoot"><button type="button" id="personCancel" class="cancel">取消</button><button type="submit" id="personSave" class="tool primary">添加</button></div></form></dialog>
 <dialog id="removeDialog" aria-labelledby="removeTitle"><div class="edit">
   <div class="dlghead"><h2 id="removeTitle">删除员工</h2><button class="x" id="removeClose" type="button" aria-label="关闭">×</button></div>
   <form id="removeForm">
@@ -99,6 +114,17 @@ SOFTWARE.
 <script type="application/json" id="rosterSeed">{"instance":"roster-local","dates":[],"people":[],"staffMeta":[],"cells":[],"removedFrom":{},"defaultTimes":{}}</script><script>
 
 'use strict';
+const CELL_COLORS = new Map([
+  ['rose', {label:'粉色', hex:'#f3d3d8'}],
+  ['apricot', {label:'杏黄', hex:'#f6dfb0'}],
+  ['sage', {label:'浅绿', hex:'#cfe4cf'}],
+  ['sky', {label:'浅蓝', hex:'#cfe2f3'}],
+  ['lilac', {label:'淡紫', hex:'#e0d5ef'}]
+]);
+function cellColorAttrs(key) {
+  const color = CELL_COLORS.get(key);
+  return color ? ' data-cell-color="'+key+'" style="background-color:'+color.hex+'"' : '';
+}
 const rawSeed = JSON.parse(document.getElementById('rosterSeed').textContent);
 const fileSeed = rawSeed.dates?.length ? rawSeed : {...emptyCurrentMonth(),instance:rawSeed.instance};
 const rosterHost = window.frameElement?.kororaRosterHost || null;
@@ -122,6 +148,9 @@ const ds = seed.dates;
 const staff = [...seed.people];
 const people = seed.staffMeta.map(person => ({...person}));
 const states = ['上班', '未定', '休息'];
+$('colorChoices').innerHTML = [['',{label:'默认',hex:'#fff'}],...CELL_COLORS].map(([key,color]) =>
+  '<label><input type="radio" name="cellColor" value="'+key+'"><span style="--swatch:'+color.hex+'">'+color.label+'</span></label>'
+).join('');
 const css = {'上班':'work', '未定':'pending', '休息':'rest'};
 const byDay = Object.fromEntries(ds.map((date, index) => [date, index]));
 const byName = Object.create(null);
@@ -163,7 +192,7 @@ function restoreRemovals() {
   }
 }
 function key(name, date) { return activePrefix + people[byName[name]].id + '/' + date; }
-function validEntry(entry) { return entry && states.includes(entry.s) && ['from','to'].every(field => !entry[field] || /^([01]\d|2[0-3]):[0-5]\d$/.test(entry[field])); }
+function validEntry(entry) { return entry && states.includes(entry.s) && (entry.color===undefined || CELL_COLORS.has(entry.color)) && ['from','to'].every(field => !entry[field] || /^([01]\d|2[0-3]):[0-5]\d$/.test(entry[field])); }
 function restoreCells() {
   for (const name of staff) for (const date of ds) {
     try { const entry = JSON.parse(storage.getItem(key(name,date))); if (validEntry(entry)) roster[byName[name]][byDay[date]] = entry; } catch {}
@@ -204,7 +233,7 @@ window.addEventListener('storage', event => {
     try {
       restoreSnapshot(); restorePeople(); restoreRemovals(); restoreDefaults(); restoreCells();
       document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());
-      refreshMonthOptions(); selectMonth(selectedMonth); storageMsg('已同步本机导入的排班');
+      refreshMonthOptions(); selectMonth(selectedMonth); storageMsg('已同步另一窗口的排班');
     } catch (error) { storageMsg('排班同步失败，请重新打开。'); }
     return;
   }
@@ -232,7 +261,7 @@ window.addEventListener('storage', event => {
   } catch {}
 });
 function hours(name, entry) {
-  if (!timeEnabled(name) || entry.s === '休息') return '';
+  if (entry.s === '休息' || !timeEnabled(name,entry)) return '';
   if (entry.from && entry.to) return entry.from+'–'+(entry.next?'次日':'')+entry.to;
   return entry.s === '上班' ? '时间待填' : '';
 }
@@ -267,11 +296,11 @@ function renderGrid() {
   const visible = visibleStaff(dates);
   for (const name of visible) {
     const person = people[byName[name]];
-    html += '<tr><th scope="row">'+escapeHTML(name)+'<small class="role">'+person.department+'</small></th>';
+    html += '<tr><th scope="row"><button type="button" class="staffname" data-edit-id="'+escapeHTML(person.id)+'" aria-label="'+escapeHTML('编辑员工 '+name)+'">'+escapeHTML(name)+'</button><small class="role">'+person.department+'</small></th>';
     for (const date of dates) {
       if (!available(name,date)) { html += '<td class="inactive">—</td>'; continue; }
       const entry = getCell(name,date), time = hours(name,entry);
-      html += '<td><button class="cell" type="button" data-person="'+escapeHTML(name)+'" data-date="'+date+'" aria-label="'+escapeHTML(name+'，'+longday(date)+'，'+entry.s+' '+time)+'"><span class="tag '+css[entry.s]+'">'+entry.s+'</span>'+(time?'<span class="clock">'+time+'</span>':'')+'</button></td>';
+      html += '<td'+cellColorAttrs(entry.color)+'><button class="cell" type="button" data-person="'+escapeHTML(name)+'" data-date="'+date+'" aria-label="'+escapeHTML(name+'，'+longday(date)+'，'+entry.s+' '+time+(CELL_COLORS.has(entry.color)?'，'+CELL_COLORS.get(entry.color).label:''))+'"><span class="tag '+css[entry.s]+'">'+entry.s+'</span>'+(time?'<span class="clock">'+time+'</span>':'')+'</button></td>';
     }
     html += '</tr>';
   }
@@ -280,7 +309,8 @@ function renderGrid() {
     html += '<tr><td colspan="'+(dates.length+1)+'">'+escapeHTML(emptyText)+'</td></tr>';
   }
   for (const id of ['addPerson','newRosterMonth','exportData','download']) $(id).disabled = Boolean(startupError);
-  $('removePerson').disabled = $('commonTimes').disabled = !staff.length || Boolean(startupError);
+  $('removePerson').disabled = $('managePeople').disabled = !staff.length || Boolean(startupError);
+  $('commonTimes').disabled = Boolean(startupError) || !visibleStaff(monthDates()).some(name=>!people[byName[name]].timeDisabled);
   grid.innerHTML = html+'</tbody>';
   $('printWeek').disabled = !visible.length;
   $('printAll').disabled = !visibleStaff(monthDates()).length;
@@ -293,7 +323,7 @@ $('weekNav').addEventListener('click', event => {
   $('weekNav').querySelector('.on').focus({preventScroll:true});
 });
 function timeUI() {
-  const enabled = editing && timeEnabled(editing.n) && currentState !== '休息';
+  const enabled = editing && timeEnabled(editing.n,getCell(editing.n,editing.d)) && currentState !== '休息';
   $('times').hidden = !enabled;
   const from = $('from').value, to = $('to').value;
   $('nightWrap').hidden = !(enabled && from && to && to<=from);
@@ -301,7 +331,7 @@ function timeUI() {
 }
 function setStatus(status) {
   currentState = status;
-  const saved=editing && defaultTimes.get(people[byName[editing.n]].id);
+  const saved=editing && !people[byName[editing.n]].timeDisabled && defaultTimes.get(people[byName[editing.n]].id);
   if (status==='上班' && saved && !$('from').value && !$('to').value) {
     $('from').value=saved.from; $('to').value=saved.to; $('night').checked=Boolean(saved.next);
   }
@@ -309,13 +339,24 @@ function setStatus(status) {
   $('error').textContent = ''; timeUI();
 }
 function openCell(name,date) {
-  const entry = getCell(name,date); editing = {n:name,d:date};
+  const entry = getCell(name,date); editing = {n:name,d:date,shiftTouched:false,colorTouched:false};
+  $('form').elements.cellColor.value = CELL_COLORS.has(entry.color) ? entry.color : '';
   $('editName').textContent = name; $('editDay').textContent = longday(date)+' '+dayName(date);
   $('from').value = entry.from||''; $('to').value = entry.to||''; $('rememberTime').checked=false; setStatus(entry.s); if (entry.from) $('night').checked = entry.next===true;
   $('editor').showModal(); $('editor').querySelector('[aria-pressed=true]').focus();
 }
 $('screenGrid').addEventListener('click', event => { const button = event.target.closest('[data-person]'); if (button) openCell(button.dataset.person,button.dataset.date); });
-$('form').addEventListener('click', event => { const button = event.target.closest('[data-status]'); if (button) setStatus(button.dataset.status); });
+$('form').addEventListener('click', event => {
+  if (!editing) return;
+  if (event.target.closest('#colorChoices')) editing.colorTouched=true;
+  const button = event.target.closest('[data-status]');
+  if (button) { editing.shiftTouched=true; setStatus(button.dataset.status); }
+});
+$('form').addEventListener('input',event=>{
+  if (!editing) return;
+  if (event.target.name==='cellColor') editing.colorTouched=true;
+  else editing.shiftTouched=true;
+});
 ['from','to'].forEach(id => $(id).addEventListener('input',() => { timeUI(); $('error').textContent = ''; }));
 function closeEditor() { if ($('editor').open) $('editor').close(); }
 $('cancel').onclick = closeEditor; $('close').onclick = closeEditor;
@@ -325,8 +366,16 @@ $('editor').addEventListener('close',() => {
 });
 $('form').addEventListener('submit', event => {
   event.preventDefault(); if (!editing) return;
-  const {n,d} = editing, entry = {s:currentState};
-  if (timeEnabled(n) && currentState !== '休息') {
+  const {n,d} = editing, previous = getCell(n,d);
+  const color = editing.colorTouched ? $('form').elements.cellColor.value : previous.color;
+  // Selecting only a color must leave a suggested (unsaved) shift time uncommitted.
+  if (editing.colorTouched && !editing.shiftTouched) {
+    const marked = {...previous};
+    if (color) marked.color=color; else delete marked.color;
+    record(n,d,marked); renderGrid(); closeEditor(); return;
+  }
+  const entry = {s:currentState,...(color?{color}:{})};
+  if (timeEnabled(n,getCell(n,d)) && currentState !== '休息') {
     const from = $('from').value, to = $('to').value;
     if (Boolean(from)!==Boolean(to)) { $('error').textContent = '请同时选择上班和下班时间，或都留空。'; return; }
     if (from && to) {
@@ -337,34 +386,115 @@ $('form').addEventListener('submit', event => {
   if ($('rememberTime').checked && entry.s!=='休息' && validTimeRange(entry)) saveDefaultTime(n,entry,false);
   record(n,d,entry); renderGrid(); closeEditor();
 });
-$('addPerson').onclick = () => {
+let editingEmployeeId = null, proposedPosition = 0, staffRevision = '';
+function refreshPosition() {
+  $('personPosition').textContent = '名单顺序　第 '+(proposedPosition+1)+' / '+people.length+' 位';
+  $('personMoveUp').disabled = proposedPosition===0;
+  $('personMoveDown').disabled = proposedPosition===people.length-1;
+}
+function moveEmployee(delta) {
+  proposedPosition = Math.max(0, Math.min(people.length-1,proposedPosition+delta));
+  unsavedForm = true;
+  refreshPosition();
+}
+$('personMoveUp').onclick = () => moveEmployee(-1);
+$('personMoveDown').onclick = () => moveEmployee(1);
+function openEmployee(id) {
+  const index = people.findIndex(person=>person.id===id);
+  const person = people[index], isEdit = Boolean(person);
+  if (id && !isEdit) return;
+  editingEmployeeId = person?.id || null;
+  staffRevision = activePrefix;
   $('personForm').reset(); $('personError').textContent = '';
-  const dates = monthDates(), now = new Date();
-  const today = now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
-  $('personSince').min = dates[0]; $('personSince').max = dates[dates.length-1];
-  $('personSince').value = dates.includes(today) ? today : weeks[active][0];
+  $('personTitle').textContent = isEdit ? '编辑员工' : '新增员工';
+  $('personSave').textContent = isEdit ? '保存' : '添加';
+  $('personIntro').textContent = isEdit ? '资料和名单顺序适用于整张排班表。' : '选择到岗日期，之后的班次先标为未定。';
+  $('personSince').readOnly = isEdit;
+  $('orderControls').hidden = !isEdit;
+  if (isEdit) {
+    $('personName').value = person.name;
+    $('personDepartment').value = person.department;
+    $('personPartTime').checked = timeEnabled(person.name);
+    $('personSince').removeAttribute('min'); $('personSince').removeAttribute('max');
+    $('personSince').value = person.since;
+    proposedPosition=index; refreshPosition();
+  } else {
+    const dates = monthDates(), now = new Date();
+    const today = now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+    $('personSince').min = dates[0]; $('personSince').max = dates[dates.length-1];
+    $('personSince').value = dates.includes(today) ? today : weeks[active][0];
+  }
   $('personDialog').showModal(); $('personName').focus();
+}
+$('addPerson').onclick = () => openEmployee(null);
+$('managePeople').onclick = () => {
+  $('staffList').replaceChildren(...people.map(person=>{
+    const row = document.createElement('li'), button = document.createElement('button'), role = document.createElement('small');
+    button.type = 'button'; button.dataset.editId = person.id;
+    role.textContent = person.department+(removedFrom.has(person.id)?' · 已设移出日期':'');
+    button.append(document.createTextNode(person.name),role); row.append(button); return row;
+  }));
+  $('manageDialog').showModal();
 };
-$('personCancel').onclick = () => $('personDialog').close();
-$('personClose').onclick = () => $('personDialog').close();
+$('manageClose').onclick = () => $('manageDialog').close();
+$('staffList').onclick = event => {
+  const button = event.target.closest('[data-edit-id]');
+  if (button) { $('manageDialog').close(); openEmployee(button.dataset.editId); }
+};
+$('screenGrid').addEventListener('click',event=>{
+  const button = event.target.closest('[data-edit-id]');
+  if (button) openEmployee(button.dataset.editId);
+});
+$('personForm').addEventListener('input', () => { $('personError').textContent=''; });
+$('personCancel').onclick = $('personClose').onclick = () => $('personDialog').close();
 $('personForm').addEventListener('submit', event => {
   event.preventDefault();
   const name = $('personName').value.trim();
   if (!name || name.length>40) { $('personError').textContent = '请填写 1–40 字的姓名。'; return; }
-  try { restorePeople(); restoreCells(); } catch {}
-  const existing = people.find(person => person.name.normalize('NFKC')===name.normalize('NFKC'));
-  if (existing) {
-    $('personError').textContent = removedFrom.has(existing.id) ? '这位员工已移出。可在「删除员工」里展开「已移除的员工」恢复。若是另一位同名员工，请加上区分称呼。' : '已有同名员工，请加上便于区分的称呼。';
-    return;
-  }
-  const since = $('personSince').value;
-  if (!monthDates().includes(since)) { $('personError').textContent = '请在所选月份内选择到岗日期。'; return; }
-  const person = {id:'person-'+encodeURIComponent(name.normalize('NFKC')),name,department:$('personDepartment').value,partTime:$('personPartTime').checked,since};
-  appendPerson(person);
-  try { storage.setItem(activePrefix+'staff/'+person.id,JSON.stringify(person)); storageOk = true; } catch { storageOk = false; }
-  notifyHost();
-  active = weeks.findIndex(week => week.includes(since)); nav();
-  storageMsg('已保存到此浏览器 · '+timeNow()); renderGrid(); $('personDialog').close();
+  const originalWeek = weeks[active][0];
+  try {
+    // Standalone tabs can receive storage events after a save click. Collect their latest writes first.
+    if (!rosterHost && storageOk) {
+      restoreSnapshot(); restorePeople(); restoreRemovals(); restoreDefaults(); restoreCells();
+    }
+    if (staffRevision!==activePrefix) {
+      $('personDialog').close(); refreshMonthOptions(); selectMonth(selectedMonth);
+      storageMsg('另一窗口已更新排班，请重新打开员工资料。'); return;
+    }
+    const snapshot = exportRosterData(), isEdit = editingEmployeeId!==null;
+    const existing = people.find(person=>person.id!==editingEmployeeId && person.name.normalize('NFKC')===name.normalize('NFKC'));
+    if (existing) {
+      $('personError').textContent = removedFrom.has(existing.id) ? '这位员工已移出。可在「删除员工」里恢复，或为另一位同名员工填写区分称呼。' : '已有同名员工，请加上便于区分的称呼。';
+      return;
+    }
+    const department=$('personDepartment').value, tracking=$('personPartTime').checked;
+    let focusDay=originalWeek;
+    if (isEdit) {
+      const from = snapshot.staffMeta.findIndex(person=>person.id===editingEmployeeId);
+      if (from<0) throw new Error('这位员工的资料已更新，请重新打开。');
+      const person = snapshot.staffMeta[from];
+      if (tracking!==timeEnabled(person.name)) {
+        person.partTime = tracking;
+        if (tracking) delete person.timeDisabled; else person.timeDisabled=true;
+      }
+      person.name=name; person.department=department;
+      snapshot.people[from]=name;
+      for (const rows of [snapshot.staffMeta,snapshot.people,snapshot.cells]) {
+        const [row] = rows.splice(from,1);
+        rows.splice(proposedPosition,0,row);
+      }
+    } else {
+      focusDay = $('personSince').value;
+      if (!monthDates().includes(focusDay)) throw new Error('请在所选月份内选择到岗日期。');
+      const id='person-'+Array.from(crypto.getRandomValues(new Uint8Array(16)),byte=>byte.toString(16).padStart(2,'0')).join('');
+      snapshot.people.push(name);
+      snapshot.staffMeta.push({id,name,department,partTime:tracking,since:focusDay});
+      snapshot.cells.push(snapshot.dates.map(()=>({s:'未定'})));
+    }
+    replaceRosterData(snapshot);
+    active = Math.max(0,weeks.findIndex(week=>week.includes(focusDay))); nav(); renderGrid();
+    storageMsg(name+(isEdit?'的资料和顺序已保存':'已加入排班'));
+  } catch(error) { $('personError').textContent=error.message || '保存失败，请重试。'; }
 });
 function removalDateBounds() {
   const person = people.find(item => item.id === $('removeName').value);
@@ -429,7 +559,7 @@ $('removedPeople').onclick = event => {
 function printed(name,date) {
   if (!available(name,date)) return '<td><span class="pstate">—</span></td>';
   const entry = getCell(name,date), time = hours(name,entry);
-  return '<td class="'+(entry.s==='未定'?'pre':entry.s==='休息'?'off':'')+'"><span class="pstate">'+entry.s+'</span>'+(time?'<span class="ptime">'+time+'</span>':'')+'</td>';
+  return '<td class="'+(entry.s==='未定'?'pre':entry.s==='休息'?'off':'')+'"'+cellColorAttrs(entry.color)+'><span class="pstate">'+entry.s+'</span>'+(time?'<span class="ptime">'+time+'</span>':'')+'</td>';
 }
 function paper(dates,weekly,names=visibleStaff(dates)) {
   let html = '<section class="sheet '+(weekly?'week':'all')+'"><header class="ph"><h1>kororā 员工排班</h1><div>'+dates[0].slice(0,4)+' 年 '+longday(dates[0])+' — '+longday(dates[dates.length-1])+'</div></header><table class="pt"><thead><tr>';
@@ -464,7 +594,7 @@ $('download').addEventListener('click',() => {
   const clone = document.documentElement.cloneNode(true);
   const copy = {...seed,instance:'copy-'+Date.now()+'-'+Math.random().toString(36).slice(2,8),people:[...staff],staffMeta:structuredCopy(people),cells:structuredCopy(roster),removedFrom:Object.fromEntries(removedFrom),defaultTimes:structuredCopy(Object.fromEntries(defaultTimes))};
   clone.querySelector('#rosterSeed').textContent = JSON.stringify(copy).replace(/</g,'\\u003c');
-  for (const id of ['weekNav','screenGrid','printRoot','saveStatus','editName','editDay','error','personError','pdfFeedback']) clone.querySelector('#'+id).replaceChildren();
+  for (const id of ['weekNav','screenGrid','staffList','printRoot','saveStatus','editName','editDay','error','personError','pdfFeedback']) clone.querySelector('#'+id).replaceChildren();
   clone.querySelectorAll('[data-roster-host]').forEach(node=>node.remove());
   clone.querySelectorAll('dialog').forEach(dialog => dialog.removeAttribute('open'));
   clone.querySelectorAll('button').forEach(button => button.disabled = false);
@@ -519,6 +649,10 @@ async function paintPdfSheet(doc,resources,font,dates,weekly,names) {
       const label = column===0 || isHeader, width = column===0 ? firstWidth : otherWidth, center = left+width/2, middle = top-rowHeight/2;
       let fill;
       if (label) fill = lib.rgb(.94,.94,.91);
+      else if (cell.dataset.cellColor) {
+        const hex = CELL_COLORS.get(cell.dataset.cellColor).hex.slice(1);
+        fill = lib.rgb(...hex.match(/../g).map(pair=>parseInt(pair,16)/255));
+      }
       else if (cell.classList.contains('pre')) fill = lib.rgb(.99,.95,.87);
       else if (cell.classList.contains('off')) fill = lib.rgb(.96,.96,.94);
       page.drawRectangle({x:left,y:top-rowHeight,width,height:rowHeight,borderColor:lib.rgb(.80,.80,.76),borderWidth:.45,...(fill?{color:fill}:{})});
@@ -605,7 +739,8 @@ function validateRosterData(value) {
     need(['前场','后场'].includes(person.department) && typeof person.partTime==='boolean','员工岗位或时段设置无效。');
     need(validDateString(person.since) && person.since<=dates[dates.length-1],'员工到岗日期无效。');
     ids.add(person.id); names.add(person.name.normalize('NFKC'));
-    return {id:person.id,name:person.name,department:person.department,partTime:person.partTime,since:person.since};
+    need(person.timeDisabled===undefined || typeof person.timeDisabled==='boolean','员工时段设置无效。');
+    return {id:person.id,name:person.name,department:person.department,partTime:person.partTime,since:person.since,...(person.timeDisabled ? {timeDisabled:true} : {})};
   });
   const cells = value.cells.map(row => {
     need(Array.isArray(row) && row.length===dates.length,'班次行与日期数量不一致。');
@@ -613,7 +748,8 @@ function validateRosterData(value) {
       need(entry && typeof entry==='object' && !Array.isArray(entry) && ['上班','未定','休息'].includes(entry.s),'班次状态无效。');
       const hasTime = entry.from!==undefined || entry.to!==undefined || entry.next!==undefined;
       need(!hasTime || (entry.s!=='休息' && validTimeRange(entry)),'班次时间不完整或跨夜标记无效。');
-      return {s:entry.s,...(hasTime?cleanTime(entry):{})};
+      need(entry.color===undefined || CELL_COLORS.has(entry.color),'班次颜色无效。');
+      return {s:entry.s,...(hasTime?cleanTime(entry):{}),...(entry.color?{color:entry.color}:{})};
     });
   });
   const removed = Object.create(null), defaults = Object.create(null);
@@ -685,8 +821,11 @@ function refreshMonthOptions() {
   if (!months.includes(selectedMonth)) selectedMonth=months.includes(current)?current:months[months.length-1];
   $('monthSelect').replaceChildren(...months.map(month=>new Option(Number(month.slice(0,4))+' 年 '+Number(month.slice(5))+' 月',month)));
 }
-function timeEnabled(name) {
-  return part.has(name) || defaultTimes.has(people[byName[name]].id) || roster[byName[name]].some(entry=>validTimeRange(entry));
+function timeEnabled(name,entry) {
+  if (validTimeRange(entry)) return true;
+  const person=people[byName[name]];
+  if (person.timeDisabled) return false;
+  return part.has(name) || defaultTimes.has(person.id) || roster[byName[name]].some(day=>validTimeRange(day));
 }
 function suggestTime(name) {
   const saved=defaultTimes.get(people[byName[name]].id);
@@ -716,7 +855,7 @@ function updateCommonCount() {
   $('commonApplyLabel').textContent='同时填写本月 '+count+' 个尚未填时间的上班日';
 }
 $('commonTimes').onclick=()=>{
-  $('commonForm').reset(); $('commonPerson').replaceChildren(...visibleStaff(monthDates()).map(name=>new Option(name,name)));
+  $('commonForm').reset(); $('commonPerson').replaceChildren(...visibleStaff(monthDates()).filter(name=>!people[byName[name]].timeDisabled).map(name=>new Option(name,name)));
   refreshCommonTime(); $('commonDialog').showModal();
 };
 $('commonPerson').onchange=refreshCommonTime;
@@ -797,7 +936,7 @@ function buildNextRosterMonth(snapshot, repeat) {
         const votes = samples.filter(h => row[h.index].s===status).length;
         if (votes>=2 && votes>samples.length/2) cell.s=status;
       }
-      const usual = snapshot.defaultTimes?.[person.id];
+      const usual = !person.timeDisabled && snapshot.defaultTimes?.[person.id];
       if (cell.s==='上班' && usual?.from && usual?.to) {
         cell.from=usual.from; cell.to=usual.to; if (usual.next) cell.next=true;
       }
