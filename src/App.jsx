@@ -16072,58 +16072,7 @@ const B5_TEXT_KEYS = ["kitchenNotesZh", "kitchenNotesJa", "shelfLifeZh", "shelfL
 const PRINT_TPLS = ["kitchen", "showcase", "archive", "creation"];
 const PRINT_LANGS = ["zh", "ja", "both"];
 
-// 对照表按原方实际用了多少升基准原料换算，与单份打印的目标产量独立。
-function printCompareNumber(raw) {
-  const s = String(raw ?? "").normalize("NFKC").trim();
-  if (!/^(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)$/.test(s)) return null;
-  const n = Number(s.replace(/,/g, ""));
-  return Number.isFinite(n) ? n : null;
-}
-
-function printCompareMeasure(raw) {
-  const s = String(raw ?? "").normalize("NFKC").trim();
-  const fraction = /^(\d+)\s*[/⁄]\s*(\d+)$/.exec(s);
-  if (!fraction) return printCompareNumber(s);
-  const n = Number(fraction[1]) / Number(fraction[2]);
-  return Number.isFinite(n) ? n : null;
-}
-
-function printCompareBases(item, ctx) {
-  // 同一材料可能分几次投。沿用既有合计口径，但“500–600”等文字不能当成确定的基准量。
-  const ingredients = (item.ingredients || []).map(ing => ing && ({ ...ing, qty: printCompareMeasure(ing.qty) }));
-  return scaleIngOptions({ ingredients }, ctx).filter(opt => opt.ok);
-}
-
-function printComparePlan(base, litersText, targetsText) {
-  if (!base || !base.ok) return { compare: null, error: "base" };
-  const liters = base.unit === "ml" ? base.base / 1000 : printCompareNumber(litersText);
-  if (!(liters > 0)) return { compare: null, error: "liters" };
-  const targets = String(targetsText ?? "").normalize("NFKC").trim().split(/[\s,、;；]+/).map(printCompareNumber);
-  const columns = targets.map(target => ({ target, factor: target / liters }));
-  if (targets.length < 2 || targets.length > 4 || new Set(targets).size !== targets.length ||
-      columns.some(c => !(c.factor > 0) || !Number.isFinite(c.factor))) return { compare: null, error: "targets" };
-  return { compare: { baseNameZh: base.nameZh, baseNameJa: base.nameJa, columns }, error: "" };
-}
-
-function printCompareQty(raw, factor, lang) {
-  const text = String(raw ?? "").trim();
-  const scaled = n => {
-    const result = n * factor;
-    if (!Number.isFinite(result)) return "—";
-    return result.toLocaleString("en-US", result > 0 && result < 0.001
-      ? { maximumSignificantDigits: 2 } : { maximumFractionDigits: 3 });
-  };
-  const qty = printCompareMeasure(text);
-  if (qty !== null) return scaled(qty);
-  const normalized = text.normalize("NFKC");
-  const range = normalized.split(/\s*(?:[-–—~〜]|至)\s*/);
-  if (range.length === 2) {
-    const bounds = range.map(printCompareMeasure);
-    if (bounds.every(n => n !== null)) return bounds.map(scaled).join("–");
-  }
-  if (/\d/.test(normalized)) return (lang === "ja" ? "元配合 " : lang === "both" ? "原方 / 元配合 " : "原方 ") + text;
-  return text || "—";
-}
+const PRINT_HANDWRITE_COUNTS = [2, 3, 4];
 const PRINT_NEVER_KEEP = ["hideQty", "hideBrand", "keepMoney"];
 const _isPlainObj = (o) => !!o && typeof o === "object" && !Array.isArray(o);
 const _readPrintPrefsRaw = () => {
@@ -16853,41 +16802,6 @@ function PrintRecordTable({ lang, unit }) {
 //   · title / ingText:客户版「品名(只改这一次)」和不印用量时的原料名单(只给这一次打印,不写数据)
 // 确认时把能记的写进本机偏好 korora_print_prefs_v1(模板、按「模板 × App 语言」的打印语言、厨房 / 归档 / 组合产品的勾选;客户版的勾选和三个安全开关不记)
 const _plainNumStr = (n) => String(Number((+n).toPrecision(12)));
-function defaultPrintMilk(bases) {
-  const milkName = /^(?:牛奶|牛乳|鲜奶|鮮奶|鲜牛奶|鮮牛奶|纯牛奶|純牛奶|全脂牛奶|全脂牛乳|低脂牛奶|脱脂牛奶|生乳|ミルク|milk|whole milk)$/i;
-  const milks = bases.filter(opt => [opt.nameZh, opt.nameJa].some(name => milkName.test(String(name || "").trim())));
-  return milks.length === 1 ? milks[0] : null;
-}
-
-function PrintCompareFields({ ui, bases, base, onBase, litersText, setLitersText, targetsText, setTargetsText, error, inputStyle }) {
-  const ja = ui === "ja";
-  const field = { display: "grid", gap: T.sp.xs, minWidth: 0 };
-  const baseName = base && (ja ? base.nameJa || base.nameZh : base.nameZh || base.nameJa);
-  const issue = {
-    base: bases.length
-      ? (ja ? "基準にする材料を選んでください。" : "请选择计算用量的基准原料。")
-      : (ja ? "基準にできる材料がありません。レシピに材料名と数値の分量を入力してください。" : "这张配方没有可作基准的原料，请先在配方中填写原料名和数值用量。"),
-    liters: ja ? "元のレシピで使うリットル数を正の数で入力してください。" : "请填写原配方实际使用的升数，数值须大于 0。",
-    targets: ja ? "異なる正の数を2～4個、カンマで区切って入力してください。" : "请用逗号分隔 2 至 4 个不同的升数，每个数都要大于 0。",
-  };
-  return <div style={{ display: "grid", gap: T.sp.m, fontSize: 13 }}>
-    <label style={field}>{ja ? "基準の材料" : "基准原料"}
-      <select data-p5-compare="base" style={inputStyle} value={base?.key || ""} onChange={e => onBase(e.target.value)}>
-        <option value="">{ja ? "材料を選ぶ" : "选择基准原料"}</option>
-        {bases.map(opt => <option key={opt.key} value={opt.key}>{ja ? opt.labelJa : opt.labelZh}</option>)}
-      </select>
-    </label>
-    {base && base.unit !== "ml" && <label style={field}>
-      {ja ? `元のレシピの${baseName}（${fmtQty(base.base)} ${base.unit}）は何 L ですか？` : `原配方的${baseName}（${fmtQty(base.base)} ${base.unit}）相当于多少 L？`}
-      <input type="text" inputMode="decimal" data-p5-compare="liters" style={inputStyle} value={litersText} onChange={e => setLitersText(e.target.value)} />
-    </label>}
-    <label style={field}>{ja ? "比較する分量（L、カンマ区切り）" : "每列的升数（L，用逗号分隔）"}
-      <input type="text" data-p5-compare="targets" style={inputStyle} value={targetsText} onChange={e => setTargetsText(e.target.value)} />
-    </label>
-    {error && <div aria-live="polite"><InlineError title={issue[error]} /></div>}
-  </div>;
-}
-
 function PrintModal({ onClose, onConfirm, itemType, src, scale0, n0, appLang, ctx }) {
   const ui = appLang === "ja" ? "ja" : "zh";
   const X = PRINT_TXT[ui];
@@ -16904,13 +16818,8 @@ function PrintModal({ onClose, onConfirm, itemType, src, scale0, n0, appLang, ct
   const [compareOn, setCompareOn] = useState(false);
   const canCompare = !isCreation && template === "kitchen";
   const comparing = canCompare && compareOn;
-  const [baseKey, setBaseKey] = useState(null);
-  const [litersText, setLitersText] = useState("");
-  const [targetsText, setTargetsText] = useState("1, 2, 3");
-  const bases = useMemo(() => comparing ? printCompareBases(obj, { materials: c.materials }) : [], [comparing, obj, c.materials]);
-  const base = baseKey === null ? defaultPrintMilk(bases) : bases.find(opt => opt.key === baseKey);
-  const comparePlan = comparing ? printComparePlan(base, litersText, targetsText) : null;
-  const sections = comparing ? { ...secState.sections, ingredients: true } : secState.sections;
+  const [columnCount, setColumnCount] = useState(3);
+  const sections = comparing ? { ...secState.sections, ingredients: true, handwriteColumns: columnCount } : secState.sections;
   const setSec = (k, v) => { setTouched(true); setSecState(prev => ({ ...prev, sections: { ...prev.sections, [k]: v } })); };
   const switchTpl = (t) => {
     if (t === template) return;
@@ -16972,12 +16881,10 @@ function PrintModal({ onClose, onConfirm, itemType, src, scale0, n0, appLang, ct
   const moneyN = moneyKept ? 0 : printMoneyCount(isCreation ? "creation" : kind, obj, template, sections, { lang, components: c.components || [] });
 
   const confirm = () => {
-    if (comparing && !comparePlan.compare) return;
     const opts = { template, lang, sections: { ...sections } };
     if (isCreation) opts.n = nNow;
     else {
       opts.scale = comparing ? null : scaleNow;
-      if (comparing) opts.sections.compare = comparePlan.compare;
       opts.allergen = (isShow && sections.allergens && pa) ? pa : null;
       if (isShow) { opts.title = { ...title }; opts.ingText = ingShown; }
     }
@@ -17024,12 +16931,15 @@ function PrintModal({ onClose, onConfirm, itemType, src, scale0, n0, appLang, ct
             <div style={sectionHead}>{X.scaleTitle}</div>
             {canCompare && <label style={{ display: "flex", alignItems: "center", gap: T.sp.s, marginBottom: T.sp.s, fontSize: 14 }}>
               <input type="checkbox" data-p5-compare="enabled" checked={compareOn} onChange={e => setCompareOn(e.target.checked)} />
-              {ui === "ja" ? "分量の比較表" : "多份量对照表"}
+              {ui === "ja" ? "分量の比較表（手書き）" : "多份量对照表（手填）"}
             </label>}
             {comparing ? (
-              <PrintCompareFields ui={ui} bases={bases} base={base} onBase={key => { setBaseKey(key); setLitersText(""); }}
-                litersText={litersText} setLitersText={setLitersText} targetsText={targetsText} setTargetsText={setTargetsText}
-                error={comparePlan.error} inputStyle={inp16} />
+              <label style={{ display: "flex", alignItems: "center", gap: T.sp.s, fontSize: 13 }}>
+                {ui === "ja" ? "手書き欄の列数" : "手填列数"}
+                <select data-p5-compare="count" value={columnCount} onChange={e => setColumnCount(Number(e.target.value))} style={inp16}>
+                  {PRINT_HANDWRITE_COUNTS.map(n => <option key={n} value={n}>{n} 列</option>)}
+                </select>
+              </label>
             ) : isCreation ? (
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 13 }}>
                 <span>{X.scaleMake}</span>
@@ -17162,7 +17072,7 @@ function PrintModal({ onClose, onConfirm, itemType, src, scale0, n0, appLang, ct
         </div>
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, flexWrap: "wrap", padding: "12px 20px 16px", borderTop: `0.5px solid ${T.border}`, flexShrink: 0, background: T.paper, position: "sticky", bottom: 0 }}>
           <Btn onClick={onClose}>{X.cancel}</Btn>
-          <Btn variant="primary" onClick={confirm} disabled={comparing && !comparePlan.compare}>{X.go}</Btn>
+          <Btn variant="primary" onClick={confirm}>{X.go}</Btn>
         </div>
       </div>
     </div>
@@ -17270,8 +17180,7 @@ function PrintView({ item, itemType, template, lang, sections, printSettings, on
         .p-compare-table .p-td { padding: 1.5mm 0; overflow-wrap: anywhere; }
         .p-compare-table .p-name { font-size: 12pt; }
         .p-compare-table .p-sub { font-size: 10pt; }
-        .p-compare-table .p-compare-qty { padding-left: 1mm; text-align: right; font-size: 13pt; font-weight: 700; font-variant-numeric: tabular-nums; }
-        .p-compare-table .p-compare-unit { font-size: 10pt; font-weight: 400; }
+        .print-area .p-compare-table .p-write-cell { border: 1px solid #666; height: 9mm; box-sizing: border-box; }
         .p-compare-table .p-check { width: 4mm; height: 4mm; }
         /* 步骤两栏排，13 步刚好一页装下 */
         .print-area .p-steps { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; }
@@ -17510,14 +17419,13 @@ function KitchenTemplate({ item: item0, itemType, lang, sections, logoSrc, brand
   const points = sections.points ? _printLangTexts(item, "kitchenNotes", lang, true) : [];
   const scaleText = printScaleText(item, lang);
   const ingredientSections = printIngredientSections(item);
-  const compare = sections.compare?.columns?.length ? sections.compare : null;
-  const compareZh = compare && `按${compare.baseNameZh || compare.baseNameJa}用量`;
-  const compareJa = compare && `${compare.baseNameJa || compare.baseNameZh}の使用量別`;
+  const writeColumns = PRINT_HANDWRITE_COUNTS.includes(sections.handwriteColumns)
+    ? Array.from({ length: sections.handwriteColumns }, (_, i) => i + 1) : null;
   const unitDef = itemType === "component" ? "g" : "個";
   const famTB = (item._famFilled || []).some(k => k === "temp" || k === "baketime");
 
   return (
-    <div className={compare ? "p-compare-sheet" : undefined} style={{ position: "relative", zIndex: 1 }}>
+    <div className={writeColumns ? "p-compare-sheet" : undefined} style={{ position: "relative", zIndex: 1 }}>
       {/* 抬头：店名 + 配方名 / 右侧关键参数 */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", borderBottom: "2px solid #000", paddingBottom: "12px" }}>
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -17529,11 +17437,8 @@ function KitchenTemplate({ item: item0, itemType, lang, sections, logoSrc, brand
         </div>
         {/* 2026-09-29 体检第 2 批:以前右栏不收缩不换行,温度时间写得长时把名字挤成一条、右边超出纸边 —— 限宽 55% 并允许换行 */}
         <div style={{ textAlign: "right", fontSize: "12pt", lineHeight: 1.7, marginLeft: "8mm", flexShrink: 1, maxWidth: "55%", overflowWrap: "anywhere" }}>
-          {compare ? <div style={{ fontSize: "14pt", fontWeight: 700 }}>
-            {lang === "ja" ? compareJa : compareZh}
-            {lang === "both" && <div style={{ fontSize: "10pt" }}>{compareJa}</div>}
-          </div> : item.yield && <div style={{ fontSize: "20pt", fontWeight: 700 }}>{scaleText ? scaleText.main : `${item.yield} ${item.unit || unitDef}`}</div>}
-          {!compare && scaleText && <div style={{ fontSize: "10pt" }}>{scaleText.sub}</div>}
+          {!writeColumns && item.yield && <div style={{ fontSize: "20pt", fontWeight: 700 }}>{scaleText ? scaleText.main : `${item.yield} ${item.unit || unitDef}`}</div>}
+          {!writeColumns && scaleText && <div style={{ fontSize: "10pt" }}>{scaleText.sub}</div>}
           {item.mold && <div>{item.mold}{_famMark(item, "mold", lang)}</div>}
           {(item.temp || item.baketime) && <div style={{ fontWeight: 700 }}>{famTB
             ? [["temp", item.temp], ["baketime", item.baketime]].filter(([, v]) => v).map(([k, v], i) => <Fragment key={k}>{i > 0 ? " / " : ""}{v}{_famMark(item, k, lang)}</Fragment>)
@@ -17551,22 +17456,22 @@ function KitchenTemplate({ item: item0, itemType, lang, sections, logoSrc, brand
 
       {/* 原料表：盆用粗体编号(不用颜色) · 用量 17pt 粗 · 每行右侧一个勾选格 */}
       {sections.ingredients && item.ingredients && item.ingredients.length > 0 && ingredientSections.map(({ ingredients, finish }) => (
-        <table key={finish ? "finish" : "main"} className={compare ? "p-compare-table" : undefined} style={{ marginTop: compare ? "3mm" : "20px" }}>
-          {compare && <colgroup>
+        <table key={finish ? "finish" : "main"} className={writeColumns ? "p-compare-table" : undefined} style={{ marginTop: writeColumns ? "3mm" : "20px" }}>
+          {writeColumns && <colgroup>
             <col style={{ width: "9mm" }} />
             <col />
-            {compare.columns.map(col => <col key={col.target} style={{ width: "16%" }} />)}
+            {writeColumns.map(n => <col key={n} style={{ width: `${60 / writeColumns.length}%` }} />)}
             <col style={{ width: "8mm" }} />
           </colgroup>}
           <thead>
-            {finish && <PrintFinishHeading lang={lang} columns={compare ? compare.columns.length + 3 : 4} />}
+            {finish && <PrintFinishHeading lang={lang} columns={writeColumns ? writeColumns.length + 3 : 4} />}
             <tr>
               <th className="p-th" style={{ width: "42px" }}>{lang === "ja" ? "ボウル" : "盆"}</th>
               <th className="p-th">{lang === "ja" ? "材料" : "原料"}</th>
-              {compare ? compare.columns.map(col => (
-                <th key={col.target} scope="col" className="p-th p-compare-qty">{col.target} L</th>
+              {writeColumns ? writeColumns.map(n => (
+                <th key={n} scope="col" className="p-th p-write-cell" aria-label={lang === "ja" ? `手書き欄 ${n}` : `手填列 ${n}`} />
               )) : <th className="p-th" style={{ textAlign: "right", width: "110px" }}>{lang === "ja" ? "分量" : "用量"}</th>}
-              <th className="p-th" style={compare ? { paddingLeft: "2mm" } : { paddingLeft: "16px", width: "60px" }}>✓</th>
+              <th className="p-th" style={writeColumns ? { paddingLeft: "2mm" } : { paddingLeft: "16px", width: "60px" }}>✓</th>
             </tr>
           </thead>
           <tbody>
@@ -17588,10 +17493,10 @@ function KitchenTemplate({ item: item0, itemType, lang, sections, logoSrc, brand
                       {lang !== "ja" && ja && ja !== zh && <div className="p-sub">{ja}</div>}
                       {ing.note && <div className="p-note">{ing.note}</div>}
                     </td>
-                    {compare ? compare.columns.map(col => (
-                      <td key={col.target} className="p-td p-compare-qty">{printCompareQty(ing.qty, col.factor, lang)} <span className="p-compare-unit">{ing.unit || "g"}</span></td>
+                    {writeColumns ? writeColumns.map(n => (
+                      <td key={n} className="p-td p-write-cell" />
                     )) : <td className="p-td p-qty">{ing.qty} {ing.unit || "g"}</td>}
-                    <td className="p-td" style={{ paddingLeft: compare ? "2mm" : "16px" }}><span className="p-check" /></td>
+                    <td className="p-td" style={{ paddingLeft: writeColumns ? "2mm" : "16px" }}><span className="p-check" /></td>
                   </tr>
                 );
               });
@@ -38084,11 +37989,9 @@ function App({ mainStore = null } = {}) {
     const list = t.type === "recipe" ? recipes : t.type === "component" ? components : t.type === "creation" ? creations : [];
     const src = t.src || null;
     const latest = (src && src.id !== undefined && src.id !== null) ? ((list || []).find(x => x && x.id === src.id) || src) : src;
-    // 多份量的倍数根据弹窗内看到的原方计算，打印时原料也要取同一份。
-    const printSource = opts.sections?.compare ? src : latest;
     const data = t.type === "creation"
       ? { creation: latest || {}, batch: creationBatch(latest || {}, opts.n, components, materials, brands) }
-      : printCopyOf(t.type, printSource, { scale: opts.scale, allergen: opts.allergen, families: productFamilies,
+      : printCopyOf(t.type, latest, { scale: opts.scale, allergen: opts.allergen, families: productFamilies,
           ...(opts.template === "showcase" ? { title: opts.title, ingText: opts.ingText } : {}) });
     setPrintTarget({ type: t.type, src, data, stage: "preview", template: opts.template, lang: opts.lang, sections: opts.sections });
   };
