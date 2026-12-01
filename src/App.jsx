@@ -14048,6 +14048,14 @@ function IngNameInput({ value, placeholder, title, style, materials, brands, lan
 function IngredientTable({ variant, ings, setIngs, nextIdRef, cats, materials, brands, lang, onPickMaterial, onOpenBulk, onSaveMaterialPiece }) {
   const v = ING_TABLE_VARIANTS[variant];
   const tx = ING_TABLE_TXT[lang === "zh" ? "zh" : "ja"];
+  const moveIng = (id, step) => setIngs(prev => {
+    const from = prev.findIndex(ing => ing._id === id);
+    const to = from + step;
+    if (from < 0 || to < 0 || to >= prev.length) return prev;
+    const next = [...prev];
+    [next[from], next[to]] = [prev[to], prev[from]];
+    return next;
+  });
 
   // 品牌格(没关联百科、也没关联旧价格表的行)的自动补全:旧价格表 cats 里的品牌名。
   // 名字的补全 C9 换成了材料百科联想(IngNameInput),不再从 cats 取
@@ -14153,7 +14161,7 @@ function IngredientTable({ variant, ings, setIngs, nextIdRef, cats, materials, b
             </tr>
           </thead>
           <tbody>
-            {ings.map(ing => {
+            {ings.map((ing, index) => {
               const ist = { padding: "4px 6px", fontSize: 12, border: "0.5px solid #CCCCCC", borderRadius: 4, background: "#FFFFFF", color: "#111111" };
               // 行首盆色竖条。认不出的分组值(导入的 bowl6 之类)按「未分组」显示,数据里的值不动(以前配方页遇到会白屏)
               const grp = (typeof ing.group === "string" && Object.prototype.hasOwnProperty.call(GROUPS, ing.group)) ? ing.group : "none";   // 只认 GROUPS 自己的键(bowl6 / 空 / 其他 → none)
@@ -14231,6 +14239,7 @@ function IngredientTable({ variant, ings, setIngs, nextIdRef, cats, materials, b
               return (
                 <tr key={ing._id} style={{ borderBottom: "0.5px solid #E5E5E5", borderLeft: `4px solid ${g.border}` }}>
                   <td style={{ padding: "3px 4px" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: T.sp.xs }}>
                     {/* 第 4 批 B4-6:来自组件 = 蓝底 🧩;组件已删 = 黄底(按快照价算);不计价 = 灰底。老行颜色不变 */}
                     {(() => { const lc = linkedMat ? "#059669" : liveComp ? T.info : compGone ? "#F59E0B" : null; return (
                     <button className="k-tap" aria-label={tx.pick}
@@ -14251,6 +14260,17 @@ function IngredientTable({ variant, ings, setIngs, nextIdRef, cats, materials, b
                       }}
                     >{liveComp ? "🧩" : "🔗"}</button>
                     ); })()}
+                      {[-1, 1].map(step => {
+                        const action = step < 0 ? uiTxt(lang).moveUp : uiTxt(lang).moveDown;
+                        const label = `${action} · ${pickLang(ing, "name", lang) || index + 1}`;
+                        return <button key={step} type="button" className="k-btn k-btn-default k-tap"
+                          title={label} aria-label={label} disabled={index + step < 0 || index + step >= ings.length}
+                          onClick={() => moveIng(ing._id, step)}
+                          style={{ width: 26, height: 26, padding: 0, border: `1px solid ${T.border}`, borderRadius: T.radius, background: T.bgCard, color: T.ink, cursor: "pointer" }}>
+                          {step < 0 ? "↑" : "↓"}
+                        </button>;
+                      })}
+                    </div>
                   </td>
                   <td style={{ padding: "3px 4px" }}>
                     <IngNameInput placeholder={tx.nameZh} value={ing.nameZh||""} onChangeText={val=>onNameChange("nameZh", val)} materials={materials} brands={brands} lang={lang} onPickMaterial={onSuggestPick("nameZh")} style={{ ...ist, width: 110, borderColor: linkedMat ? "#059669" : (linked ? "#0F6E56" : "#CCCCCC") }} title={linkedMat ? tx.matTitle(pickLang(linkedMat, "name", lang)) : (linked ? tx.catTitle(getCatName(linkedCat, lang)) : "")} />
