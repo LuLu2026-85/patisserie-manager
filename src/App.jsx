@@ -1,5 +1,5 @@
 
-import { useState, useEffect, useRef, useMemo, Fragment, cloneElement, isValidElement } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useMemo, Fragment, cloneElement, isValidElement } from "react";
 import { createPortal } from "react-dom";   // 第 6 批第 0 步:TapTip 的气泡挂到 body(react-dom 是已有依赖)
 import { SEED_RECIPES, SEED_COMPONENTS, SEED_CREATIONS, SEED_KNOWLEDGE, SEED_FAMILIES } from "./seedData.js";
 
@@ -540,10 +540,12 @@ const initDeviceInfo = (today) => {                                           //
 const _devNum = (v) => (typeof v === "number" && isFinite(v)) ? v : 0;      // R12:Number.isFinite,不做类型转换
 const hasUserSummary = (s) => _devIsObj(s) && (_devNum(s.recipes) > SEED_RECIPES.length || _devNum(s.components) > SEED_COMPONENTS.length
   || _devNum(s.creations) > SEED_CREATIONS.length || _devNum(s.materials) > 0);   // R12:厂家、知识的条数不看
+const LATEST_PAYLOAD_VERSION = 18;
+const payloadVersionOf = (settings) => settings?.employeeRoster ? LATEST_PAYLOAD_VERSION : 17;
 const saveBodyOf = (t) => JSON.stringify({ recipes: t.recipes, cats: t.cats, components: t.components, creations: t.creations, knowledge: t.knowledge,   // R21:和 saveData 拼的 body 逐字节一样
   brands: t.brands, materials: t.materials, printSettings: t.printSettings, customCompCats: t.customCompCats, productFamilies: t.productFamilies,
   shopMaterials: t.shopMaterials, products: t.products, salesLog: t.salesLog, productionLog: t.productionLog, suppliers: t.suppliers,
-  appSettings: t.appSettings, version: 17 });
+  appSettings: t.appSettings, version: payloadVersionOf(t.appSettings) });
 // ── D 组 · 提醒级别(R16,从上往下第一条成立的)
 const exportReminderOf = ({ today, stale, hasData, saveFailed, dirty, exp, curHash, first }) => {
   if (!isDateStr(today) || stale || !hasData) return { level: "none", days: null };
@@ -6239,7 +6241,7 @@ const snapshotMainText = (lang) => lang === "ja" ? {
   migrated: "保存空间已升级，即将刷新。", idb: "已使用扩展保存空间", old: "原有保存空间", detail: "主存档占用明细", unknown: "未知", resume: "重新核对已存档",
 };
 function snapshotPayloadOf(values, at = Date.now()) {
-  return JSON.stringify({ ...values, version: 17, savedAt: new Date(at).toISOString() });
+  return JSON.stringify({ ...values, version: payloadVersionOf(values.appSettings), savedAt: new Date(at).toISOString() });
 }
 function snapshotDownloadRaw(raw, name) {
   if (typeof raw !== "string" || !raw) return false;
@@ -6429,7 +6431,7 @@ function saveData(recipes, cats, components, creations, knowledge, brands, mater
   try {
     // 2026-09-29:内容(不含 savedAt)和上次写入 / 载入时一样就不写 —— 每写一次,同源的其他窗口都会收到 storage 事件、
     // 被判成「过期」停止保存;以前新开或刷新一个窗口就会把另一个正在用的窗口踢成过期(内容其实一样)。顺带不再存重复的备份
-    const body = JSON.stringify({ recipes, cats, components, creations, knowledge, brands, materials, printSettings, customCompCats, productFamilies, shopMaterials, products, salesLog, productionLog, suppliers, appSettings, version: 17 });
+    const body = saveBodyOf({ recipes, cats, components, creations, knowledge, brands, materials, printSettings, customCompCats, productFamilies, shopMaterials, products, salesLog, productionLog, suppliers, appSettings });
     if (!opts.mainStore && opts.lastBody && opts.lastBody.current === body) return { ok: true, size: body.length, skipped: true };
     const payload = opts.raw || body.slice(0, -1) + ',"savedAt":' + JSON.stringify(new Date().toISOString()) + "}";
     if (opts.mainStore && opts.mainStore.mode === "idb") {
@@ -6725,7 +6727,7 @@ function importFileInfo(d, fileName) {
     exportedAt: typeof src.exportedAt === "string" ? src.exportedAt : null,
     generatedAt: typeof src.__generatedAt === "string" ? src.__generatedAt : null,
     fileVersion: src.version,
-    newerApp: (typeof src.version === "number" ? src.version : parseFloat(src.version)) > 17,
+    newerApp: (typeof src.version === "number" ? src.version : parseFloat(src.version)) > LATEST_PAYLOAD_VERSION,
     fromDevice: (pf && pf.device) ?? null,
   };
 }
@@ -6747,6 +6749,7 @@ function hasUserData(cur) {
   if (arr(c.recipes).some(x => x && !sr.has(x.id))) return true;
   if (arr(c.components).some(x => x && !sc.has(x.id))) return true;
   if (arr(c.creations).some(x => x && !sk.has(x.id))) return true;
+  if (arr(c.appSettings?.employeeRoster?.people).length) return true;
   return ["materials", "shopMaterials", "products", "salesLog", "productionLog"].some(k => arr(c[k]).some(x => !!x));
 }
 // R32 覆盖对比:每一类本机条目按 id 在文件里找,找不到 = 会丢;找到但内容不一样、本机写了更晚(或文件没写)的修改时间 = 本机更晚
@@ -35159,7 +35162,8 @@ function ProductionSheetView({ products = [], recipes = [], creations = [], comp
 }
 
 // 「今日」tab:生产单 | 日结。日结(F2)下一步做,先占位
-const TODAY_SUBS = [{ id: "sheet", zh: "生产单", ja: "製造リスト" }, { id: "close", zh: "日结", ja: "日次締め" }];
+const ROSTER_SUB = { id: "roster", zh: "员工排班", ja: "シフト表" };
+const TODAY_SUBS = [{ id: "sheet", zh: "生产单", ja: "製造リスト" }, { id: "close", zh: "日结", ja: "日次締め" }, ROSTER_SUB];
 // ─── 第 3 批 F2:日结(「今日」tab 的第二个子页)─────────────────────────────
 // 每个商品一行:当前库存 / 当天生产(productionLog)/ 卖出 / 报损 × 4。填的是当天的**总数**,保存一次写完(applyDailyClose),给撤销。
 // showMoney = 老板视图(底部营收 / 原料成本 / 毛利 / 报损金额);员工视图(F4)传 false,页面上不出现任何钱。
@@ -35386,7 +35390,7 @@ function DailyCloseView({ products = [], salesLog = [], productionLog = [], reci
 // 这一段只读账本(prepStock = prepStockRead 的结果)、只经 onPrepOp 写(App 的 writePrep → prepApply;先做 + 撤销 toast,都不用确认框)。
 // **备货设置(prepMode / prepStore / prepShelfDays / prepMinStock / prepThaw*)这里一个字都不写**:只由编辑页写(编辑页开着时别处写了会被它盖回去)。
 // 员工(staff)能看、登记、取出、盘点、报废;没有「改设置」「清掉」「去标回来」「去新建商品」。**任何地方都不显示钱。**
-const TODAY_SUBS_PREP = [{ id: "sheet", zh: "生产单", ja: "製造リスト" }, { id: "prep", zh: "备货", ja: "作り置き" }, { id: "close", zh: "日结", ja: "日次締め" }];
+const TODAY_SUBS_PREP = [TODAY_SUBS[0], { id: "prep", zh: "备货", ja: "作り置き" }, ...TODAY_SUBS.slice(1)];
 // 每台设备自己的界面状态(筛选 / 展开的「最近记录」):sessionStorage korora_prep_ui_v1。
 // 这个 key 生产单的提醒条(C 线)也用 —— 一律读出整个对象、只改自己的子键再写回;读写都 try/catch,读不到按默认
 const PREP_UI_KEY = "korora_prep_ui_v1";
@@ -36565,9 +36569,67 @@ function PrepStockView({ lang, today, recipes = [], components = [], products = 
   );
 }
 
-// 今日:生产单 | (备货) | 日结。子页状态提到 App(sub / onSubChange / prepFocusKey);没收到时用自己的状态(单独渲染的测试照旧)。
-// 「备货」子页只在 prepOn(有东西标了备货或账本不空)时有;她在备货页上清掉最后一样时留在备货页(prepOn || sub === "prep"),不掉到日结
-// 第 6 批第 0 步:props 多 orderReminders(PB 的截单提醒;[] / 不传 = 一个节点都不多),先不用
+// 老板侧的排班页直接使用 App 存档，独立排班文件可通过页面里的导入按钮带入。
+function EmployeeRosterFrame({ data, lang, onCommit }) {
+  const frameRef = useRef(null);
+  const accepted = useRef(null);
+  const commit = useRef(onCommit);
+  const [loadFailed, setLoadFailed] = useState(false);
+  useLayoutEffect(() => { commit.current = onCommit; }, [onCommit]);
+  useLayoutEffect(() => {
+    const frame = frameRef.current;
+    if (accepted.current && accepted.current.data === data && frame.kororaRosterHost) {
+      frame.kororaRosterHost.lang = lang;
+      return;
+    }
+    const host = {
+      lang,
+      get initialData() {
+        if (!frame.isConnected || frame.kororaRosterHost !== host) return null;
+        const current = accepted.current?.data;
+        return current ? JSON.parse(JSON.stringify(current)) : null;
+      },
+      onChange(next) {
+        if (!frame.isConnected || frame.kororaRosterHost !== host) return false;
+        if (next?.schema !== "korora-roster" || next.version !== 1) return false;
+        const snapshot = JSON.parse(JSON.stringify(next));
+        if (!commit.current(snapshot)) return false;
+        accepted.current = { data: snapshot };
+        return true;
+      }
+    };
+    // 先交给子页一份独立副本，再加载页面。打开另一份备份时撤销旧页面的写入权。
+    frame.kororaRosterHost = host;
+    accepted.current = { data };
+    frame.src = `${import.meta.env?.BASE_URL || "./"}employee-roster.html`;
+  }, [data, lang]);
+  useLayoutEffect(() => {
+    const frame = frameRef.current;
+    const dirty = () => !!frame.kororaRosterHost?.isEditing?.();
+    _dirtyChecks.add(dirty);
+    return () => {
+      _dirtyChecks.delete(dirty);
+      delete frame.kororaRosterHost;
+      accepted.current = null;
+    };
+  }, []);
+  const checkLoaded = () => {
+    const doc = frameRef.current?.contentDocument;
+    if (doc?.URL !== "about:blank") setLoadFailed(doc?.documentElement.dataset.rosterReady !== "true");
+  };
+  return <>
+    {loadFailed && <InlineError title={lang === "ja" ? "シフト表を開けませんでした" : "排班表暂时打不开"}
+      detail={lang === "ja" ? "接続を確認し、再読み込みしてください。" : "请检查网络连接，再重新载入排班表。"}
+      actionLabel={lang === "ja" ? "再読み込み" : "重新载入"} onAction={() => {
+        setLoadFailed(false);
+        frameRef.current.src = frameRef.current.src;
+      }} />}
+    <iframe ref={frameRef} title={lang === "ja" ? ROSTER_SUB.ja : ROSTER_SUB.zh} onLoad={checkLoaded}
+      style={{ display: loadFailed ? "none" : "block", width: "100%", height: "78vh", minHeight: 520, border: `1px solid ${T.line}`, background: T.paper, boxSizing: "border-box" }} />
+  </>;
+}
+
+// 今日:生产单 | (备货) | 日结 | 员工排班。清掉最后一样备货时仍留在原子页。
 function TodayView(props) {
   const { lang, today, confirmDialog } = props;
   const [ownSub, setOwnSub] = useState("sheet");
@@ -36595,10 +36657,10 @@ function TodayView(props) {
             </div>
           ))}
         </div>
-        <div role="tablist" style={{ display: "flex", border: `1px solid ${T.ink}` }}>
+        <div role="tablist" style={{ display: "flex", flexWrap: "wrap", maxWidth: "100%", border: `1px solid ${T.ink}` }}>
           {subs.map((t, i) => (
             <button key={t.id} type="button" role="tab" aria-selected={sub === t.id} onClick={() => goSub(t.id)}
-              style={{ padding: subs.length > 2 ? "8px 14px" : "8px 18px", minHeight: 40, border: "none", borderLeft: i ? `1px solid ${T.ink}` : "none", cursor: "pointer", fontFamily: T.fontSans, ...T.fs.small,
+              style={{ padding: subs.length > 3 ? "8px 10px" : "8px 14px", minHeight: 40, border: "none", borderLeft: i ? `1px solid ${T.ink}` : "none", cursor: "pointer", fontFamily: T.fontSans, ...T.fs.small,
                 background: sub === t.id ? T.ink : T.paper, color: sub === t.id ? T.paper : T.ink }}>
               {lang === "ja" ? t.ja : t.zh}
             </button>
@@ -36606,6 +36668,7 @@ function TodayView(props) {
         </div>
       </div>
       {sub === "sheet" ? <ProductionSheetView {...props} />
+        : sub === "roster" ? <EmployeeRosterFrame data={props.employeeRoster || null} lang={lang} onCommit={props.onRosterChange} />
         : sub === "prep" ? <PrepStockView lang={lang} today={today} recipes={props.recipes} components={props.components} products={props.products}
             prepStock={props.prepStock} productionLog={props.productionLog} onPrepOp={props.onPrepOp} staff={false} focusKey={props.prepFocusKey || null}
             onJump={props.onJump} onGoTab={props.onGoTab} confirmDialog={confirmDialog} showToast={props.showToast} onPrintLabels={props.onPrintLabels} />
@@ -38133,7 +38196,7 @@ function App({ mainStore = null } = {}) {
       // big-2 第 −1 步(规格 R114):别的窗口(新版)把数据搬进新库了。手里有还没存的改动 → 先存成固定备份「旧版窗口存的」(不等),再停止保存
       if (e.key === STORAGE_KEY && lsHasMovedTo(e.newValue)) {
         if (pendingRef.current) {
-          const body = JSON.stringify({ ...valuesRef.current, version: 17 });   // 和 saveData 同一个写法
+          const body = saveBodyOf(valuesRef.current);
           addBackupSnapshot(body.slice(0, -1) + ',"savedAt":' + JSON.stringify(new Date().toISOString()) + "}", valuesRef.current, { pinned: true, reason: "oldapp" });
         }
         _movedAway = true; staleRef.current = true; setStaleWindow("moved");
@@ -38193,7 +38256,7 @@ function App({ mainStore = null } = {}) {
     setSaveState({ status: "error", at: null, reason: "stale", storeError: error });
   };
   const captureSaveSnapshot = () => {
-    const body = JSON.stringify({ ...valuesRef.current, version: 17 });
+    const body = saveBodyOf(valuesRef.current);
     let snap = saveSnapshotRef.current;
     if (!snap || snap.body !== body) {
       const at = Date.now();
@@ -38743,7 +38806,7 @@ function App({ mainStore = null } = {}) {
     if (devDataVals.some((v, i) => v !== devDirtyBaseRef.current[i])) setExpDirty(true);
   }, devDataVals);
   // R13 / R18 / R19:有没有她的数据、保存失败、存档内容的 hash(按 lastBodyRef 那一串缓存,240 万字算一次约几毫秒)
-  const hasData = hasUserData({ recipes, components, creations, materials, shopMaterials, products, salesLog, productionLog });
+  const hasData = hasUserData({ recipes, components, creations, materials, shopMaterials, products, salesLog, productionLog, appSettings });
   const devCurHashMemo = useRef({ body: null, hash: null });
   const devCurHash = () => {
     const b = lastBodyRef.current;
@@ -39785,7 +39848,7 @@ function App({ mainStore = null } = {}) {
     const clickAt = new Date();
     const snapArr = devDataVals;
     const hash = backupHash(saveBodyOf({ recipes, cats, components, creations, knowledge, brands, materials, printSettings, customCompCats, productFamilies, shopMaterials, products, salesLog, productionLog, suppliers, appSettings }));
-    const text = JSON.stringify({ recipes, cats, components, creations, knowledge, brands, materials, printSettings, customCompCats, productFamilies, shopMaterials, products, salesLog, productionLog, suppliers, appSettings, exportedAt: clickAt.toISOString(), version: 17 }, null, 2);
+    const text = JSON.stringify({ recipes, cats, components, creations, knowledge, brands, materials, printSettings, customCompCats, productFamilies, shopMaterials, products, salesLog, productionLog, suppliers, appSettings, exportedAt: clickAt.toISOString(), version: payloadVersionOf(appSettings) }, null, 2);
     const file = exportFileName(clickAt, effectiveDeviceName(deviceInfo, devEnv, devUa));
     const done = (via) => {
       if (exportStopped()) return;
@@ -39983,6 +40046,11 @@ function App({ mainStore = null } = {}) {
         const prepLine = fileHasPrep ? (curPrepN > 0 || filePrepN > 0 ? prepTxt(lang).importLine(curPrepN, filePrepN) : null)
           : curPrepN > 0 ? prepTxt(lang).importLine(curPrepN, null) : null;
         const prepLines = prepLine ? [prepLine] : [];
+        if (d.appSettings?.employeeRoster) {
+          prepLines.push(lang === "zh" ? "员工排班将采用文件里的班表和常用时段" : "シフト表と通常の勤務時間をファイルの内容に置き換えます");
+        } else if (appSettings.employeeRoster) {
+          prepLines.push(lang === "zh" ? "文件未含员工排班，现有班表和常用时段将清空" : "ファイルにシフト表がないため、現在のシフト表と通常の勤務時間は消去されます");
+        }
         const msg = lang === "zh"
           ? (partial
               ? `这个文件里没有下面标「清空」的几类数据,覆盖导入会把你现有的这些全部清空。\n\n如果这是录入包(只含几条新配方 / 组件 / 知识),请点「取消」,改用下面的「合并导入」。\n\n覆盖前会自动存一份「固定」备份,出错可以在「恢复备份」里找回。`
@@ -40010,7 +40078,13 @@ function App({ mainStore = null } = {}) {
           if (d.printSettings) setPrintSettings(d.printSettings);
           // 审查 r3:今天的生产单(prodPlan)跟着生产记录一起换 —— 文件里没有就清掉,以前留着「✓ 已记入 30」,生产记录却被文件换掉了,单子上记不回去
           // 备货 G 线:库存账同 prodPlan —— 文件里没有就删本机的(整份跟着文件走,和商品库存一样)
-          setAppSettings(prev => { const n = { ...prev, ...(d.appSettings || {}) }; if (!(d.appSettings && d.appSettings.prodPlan)) delete n.prodPlan; if (!(d.appSettings && d.appSettings.prepStock)) delete n.prepStock; return n; });
+          setAppSettings(prev => {
+            const n = { ...prev, ...(d.appSettings || {}) };
+            if (!d.appSettings?.prodPlan) delete n.prodPlan;
+            if (!d.appSettings?.prepStock) delete n.prepStock;
+            if (!d.appSettings?.employeeRoster) delete n.employeeRoster;
+            return n;
+          });
           if (d.customCompCats) setCustomCompCats(d.customCompCats);
           if (d.productFamilies) setProductFamilies(d.productFamilies);
           showToast(lang === "zh" ? "✓ 数据导入成功" : "✓ インポート完了", { ms: 5000 });
@@ -41489,6 +41563,13 @@ node .claude/scripts/orderie_image_fetcher.cjs \\
         <TodayView
           lang={lang}
           today={today}
+          employeeRoster={appSettings.employeeRoster}
+          onRosterChange={snapshot => {
+            if (!beginPurchaseOwnerOp()() || staffPending || staleRef.current || storageBusyRef.current || _suspendSaves) return false;
+            urgentSaveRef.current = true;
+            setAppSettings(prev => ({ ...prev, employeeRoster: snapshot }));
+            return true;
+          }}
           products={products}
           recipes={recipes}
           creations={creations}
@@ -41966,7 +42047,11 @@ node .claude/scripts/orderie_image_fetcher.cjs \\
               const doClear = () => { if (!ownerAllowed()) return; urgentSaveRef.current = true; setRecipes([]); setCats([]); setComponents([]); setCreations([]); setKnowledge([]); setBrands([]); setMaterials([]); setShopMaterials([]); setProducts([]); setSalesLog([]); setProductionLog([]); setSuppliers([]); setProductFamilies([]); setCustomCompCats([]);
                 // 审查 r5:今天的生产单一起清(同覆盖导入);汇率 / 显示口径 / 员工 PIN 是这台设备的设置,留着
                 // 备货 G 线:库存账 prepStock 和 prodPlan 一起删(两个都没有时返回 prev,不触发保存)
-                setAppSettings(prev => { if (!prev || (!prev.prodPlan && !prev.prepStock)) return prev; const { prodPlan, prepStock: _ps, ...rest } = prev; return rest; });
+                setAppSettings(prev => {
+                  if (!prev || (!prev.prodPlan && !prev.prepStock && !prev.employeeRoster)) return prev;
+                  const { prodPlan, prepStock: _ps, employeeRoster, ...rest } = prev;
+                  return rest;
+                });
                 try { localStorage.removeItem(PURCHASE_STATE_KEY); } catch (e) { /* 删不掉就算了 */ } setPurchaseState(purchaseStateRead(null, today));   // 第 6 批 PB:本机采购状态(计划 / 手上还有 / 已下单)一起删(spec R27)
                 showToast(uiTxt(lang).cleared); };
               const pb = await pinBackupNow("clear");
