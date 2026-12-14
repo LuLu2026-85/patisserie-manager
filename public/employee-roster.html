@@ -8,6 +8,13 @@ dialog{padding:0;border:1px solid #d2ccbd;border-radius:12px;width:min(390px,cal
 select{font:inherit;color:inherit;background:var(--paper);border:1px solid #c8c3b6;border-radius:6px;padding:7px 10px}.monthbar{display:flex;gap:10px;align-items:center;margin:0 0 12px}.role{display:block;font-size:11px;font-weight:400;color:var(--sub);margin-top:2px}.grid tbody th{white-space:normal;overflow-wrap:anywhere}.inactive{color:var(--sub)}.personfields{display:grid;gap:14px}.personfields label{display:grid;gap:5px}.personfields input{font:inherit;padding:8px;border:1px solid #c8c3b6;border-radius:5px}.personfields select{width:100%}
 @media print{.sheet.all .pt th,.sheet.all .pt td{height:7.45mm}.pt tbody th,.pt thead th{white-space:normal;overflow-wrap:anywhere}.sheet.week .pt th:first-child{width:33mm}}
 .staffname{appearance:none;background:none;border:0;padding:6px 0;font:inherit;color:inherit;text-align:inherit;overflow-wrap:anywhere}.staffname:hover,.staffname:focus-visible{text-decoration:underline}
+.grid th:first-child{width:168px}
+.grid tbody th{padding-top:5px;padding-bottom:6px}
+.grid .role{display:inline-block;margin-left:6px}
+.rest-summary,.rest-to-date{display:block;font-size:12px;line-height:1.5;font-variant-numeric:tabular-nums}
+.rest-summary{font-weight:550}
+.rest-to-date{font-weight:400;color:var(--sub)}
+@media(max-width:760px){.grid th:first-child{width:145px}.grid:not(.short){min-width:716px}}
 #staffList{list-style:none;padding:0;margin:14px 0 0}#staffList li+li{border-top:1px solid var(--line)}#staffList button{width:100%;border:0;background:transparent;text-align:left;padding:10px 0;display:flex;align-items:center;justify-content:space-between;gap:12px}#staffList button:hover,#staffList button:focus-visible{background:var(--page)}#staffList small{color:var(--sub);flex:none}
 #orderControls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0 0}#orderControls[hidden]{display:none}#personPosition{margin-right:auto;font-size:14px}
 #removeForm .personfields { grid-template-columns:1fr; }
@@ -266,6 +273,32 @@ function hours(name, entry) {
   return entry.s === '上班' ? '时间待填' : '';
 }
 function monthDates() { return ds.filter(date => date.startsWith(selectedMonth)); }
+const MONTHLY_REST_TARGET = 6;
+const BEIJING_UTC_OFFSET_MS = 8 * 60 * 60 * 1000;
+function beijingDateKey() {
+  return new Date(Date.now() + BEIJING_UTC_OFFSET_MS).toISOString().slice(0,10);
+}
+function refreshAtBeijingMidnight() {
+  const dayLength = 24 * 60 * 60 * 1000;
+  const elapsedToday = (Date.now() + BEIJING_UTC_OFFSET_MS) % dayLength;
+  setTimeout(() => {
+    renderGrid();
+    refreshAtBeijingMidnight();
+  }, dayLength - elapsedToday);
+}
+function monthlyRestSummary(name, dates, today) {
+  const restDates = dates.filter(date => available(name,date) && getCell(name,date).s === '休息');
+  const remaining = MONTHLY_REST_TARGET - restDates.length;
+  let progress = '已排满';
+  if (remaining > 0) progress = '差 '+remaining+' 天';
+  if (remaining < 0) progress = '多 '+Math.abs(remaining)+' 天';
+  let html = '<small class="rest-summary">全月排休 '+restDates.length+' 天 · '+progress+'</small>';
+  if (today.slice(0,7) === selectedMonth) {
+    const throughToday = restDates.filter(date => date <= today).length;
+    html += '<small class="rest-to-date">截至今天 '+throughToday+' 天</small>';
+  }
+  return html;
+}
 function visibleStaff(dates) { return staff.filter(name => dates.some(date => available(name,date))); }
 function selectMonth(month) {
   selectedMonth = month;
@@ -290,13 +323,14 @@ function renderGrid() {
   $('weekTitle').textContent = longday(dates[0])+' — '+longday(dates[dates.length-1]);
   $('weekNote').textContent = note(dates);
   const grid = $('screenGrid'); grid.classList.toggle('short',dates.length<4);
-  let html = '<thead><tr><th scope="col">姓名</th>';
+  const selectedDates = monthDates(), today = beijingDateKey();
+  let html = '<thead><tr><th scope="col">姓名<span>月休目标 '+MONTHLY_REST_TARGET+' 天</span></th>';
   for (const date of dates) html += '<th scope="col" class="'+([0,6].includes(dateOf(date).getDay())?'weekend':'')+'">'+md(date)+'<span>'+dayName(date)+''+'</span></th>';
   html += '</tr></thead><tbody>';
   const visible = visibleStaff(dates);
   for (const name of visible) {
     const person = people[byName[name]];
-    html += '<tr><th scope="row"><button type="button" class="staffname" data-edit-id="'+escapeHTML(person.id)+'" aria-label="'+escapeHTML('编辑员工 '+name)+'">'+escapeHTML(name)+'</button><small class="role">'+person.department+'</small></th>';
+    html += '<tr><th scope="row"><button type="button" class="staffname" data-edit-id="'+escapeHTML(person.id)+'" aria-label="'+escapeHTML('编辑员工 '+name)+'">'+escapeHTML(name)+'</button><small class="role">'+person.department+'</small>'+monthlyRestSummary(name,selectedDates,today)+'</th>';
     for (const date of dates) {
       if (!available(name,date)) { html += '<td class="inactive">—</td>'; continue; }
       const entry = getCell(name,date), time = hours(name,entry);
@@ -913,6 +947,7 @@ document.querySelectorAll('dialog').forEach(dialog=>dialog.addEventListener('clo
 if (rosterHost) rosterHost.isEditing=()=>unsavedForm || Boolean(pendingImport) || hostWriteFailed;
 
 refreshMonthOptions(); selectMonth(selectedMonth); printView();
+refreshAtBeijingMidnight();
 document.documentElement.dataset.rosterReady='true';
 
 
